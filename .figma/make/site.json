@@ -1,5 +1,7 @@
 {
-  "description": "Book friendly talents for conversation, video calls, or phone chats, helping users find enjoyable, personal companionship whenever they need it.",
+  "title": "Temenin — Cari Temen Ngobrol Lebih Mudah",
+  "description": "Cari teman ngobrol, telepon, atau video call dengan talent pilihanmu. Temenin, kapan aja kamu butuh.",
+  "language": "id",
   "robots": {
     "index": false
   },
