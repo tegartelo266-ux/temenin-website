@@ -1,0 +1,10 @@
+{
+  "description": "Book friendly talents for conversation, video calls, or phone chats, helping users find enjoyable, personal companionship whenever they need it.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
