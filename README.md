@@ -2,6 +2,8 @@
 
 Prototype website untuk mencari dan memesan **talent teman ngobrol**: chatting, telepon, atau video call. Dibuat sebagai prototipe UI/UX dengan alur pemesanan dan pembayaran yang disimulasikan.
 
+**Demo:** https://temenin-website.vercel.app
+
 ## Fitur
 
 - **Pilih talent** — daftar talent dengan filter nama, gender, kota, dan usia.
