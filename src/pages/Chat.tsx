@@ -52,17 +52,19 @@ export default function Chat({ params }: { params: URLSearchParams }) {
   }
 
   return (
-    <div className="mx-auto grid h-[calc(100dvh-92px)] min-h-[460px] w-[calc(100%-2rem)] max-w-[1000px] overflow-hidden rounded-xl border border-line bg-white sm:w-[calc(100%-2.5rem)] md:h-[calc(100dvh-110px)] md:min-h-[520px] md:grid-cols-[260px_1fr]">
-      <aside className={`${list.length > 1 ? '' : 'hidden md:block'} max-h-[132px] overflow-auto border-b border-line md:max-h-none md:border-b-0 md:border-r`}>
-        <p className="px-4 py-3 text-[12px] font-bold">Chat saya</p>
-        {list.map((x) => { const tt = TALENTS.find((y) => y.id === x.talentId)!; const last = x.msgs[x.msgs.length - 1]
-          return (
-            <button key={x.id} onClick={() => { setId(x.id); setCall(null) }} className={`flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-brand-soft ${x.id === o.id ? 'bg-brand-soft' : ''}`}>
-              <img src={tt.photo} alt="" className="size-10 rounded-full object-cover" />
-              <span className="min-w-0 flex-1"><b className="block text-[12px]">{tt.name}</b><span className="block truncate text-[11px] text-[#6b6b6b]">{last?.text}</span></span>
-            </button>) })}
+    <div className="mx-auto flex h-[calc(100dvh-92px)] min-h-[460px] w-[calc(100%-2rem)] max-w-[1000px] flex-col overflow-hidden rounded-xl border border-line bg-white sm:w-[calc(100%-2.5rem)] md:grid md:h-[calc(100dvh-110px)] md:min-h-[520px] md:grid-cols-[260px_1fr]">
+      <aside className={`${list.length > 1 ? '' : 'hidden md:block'} shrink-0 border-b border-line md:max-h-none md:overflow-auto md:border-b-0 md:border-r`}>
+        <p className="px-4 pb-2 pt-3 text-[12px] font-bold md:py-3">Chat saya</p>
+        <div className="flex gap-2 overflow-x-auto px-3 pb-3 md:block md:overflow-visible md:p-0">
+          {list.map((x) => { const tt = TALENTS.find((y) => y.id === x.talentId)!; const last = x.msgs[x.msgs.length - 1]
+            return (
+              <button key={x.id} onClick={() => { setId(x.id); setCall(null) }} className={`flex w-auto shrink-0 items-center gap-2 rounded-full border px-2.5 py-1.5 text-left transition md:w-full md:gap-3 md:rounded-none md:border-0 md:px-4 md:py-3 ${x.id === o.id ? 'border-brand-line bg-brand-soft' : 'border-line hover:bg-brand-soft'}`}>
+                <img src={tt.photo} alt="" className="size-7 rounded-full object-cover md:size-10" />
+                <span className="min-w-0 md:flex-1"><b className="block text-[12px]">{tt.name}</b><span className="hidden truncate text-[11px] text-[#6b6b6b] md:block">{last?.text}</span></span>
+              </button>) })}
+        </div>
       </aside>
-      <section className="relative flex min-h-0 flex-col">
+      <section className="relative flex min-h-0 flex-1 flex-col">
         <header className="flex items-center gap-2.5 border-b border-line px-3 py-3 sm:gap-3 sm:px-4">
           <img src={t.photo} alt="" className="size-9 shrink-0 rounded-full object-cover sm:size-10" />
           <div className="min-w-0 flex-1"><b className="block truncate text-[13px]">{t.name}</b><span className="flex items-center gap-1 truncate text-[10px] text-[#6b6b6b]"><i className={`size-1.5 shrink-0 rounded-full ${over ? 'bg-[#999]' : 'bg-[#00c954]'}`} /><span className="truncate">{over ? 'Sesi selesai' : `${pkg.label} · sisa ${hms(remain)}`}</span></span></div>

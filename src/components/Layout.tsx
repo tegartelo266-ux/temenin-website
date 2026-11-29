@@ -116,13 +116,15 @@ export function Footer() {
 
 type Msg = { from: 'me' | 'bot'; text: string }
 export function ChatFab() {
-  const { go } = useApp()
+  const { go, route } = useApp()
   const [open, setOpen] = useState(false)
   const [msgs, setMsgs] = useState<Msg[]>([{ from: 'bot', text: 'Halo! Aku admin Temenin. Mau dibantu cari talent atau cara order?' }])
   const [val, setVal] = useState('')
   const [typing, setTyping] = useState(false)
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => end.current?.scrollIntoView({ behavior: 'smooth' }), [msgs, typing, open])
+  // Di halaman chat, widget admin menutupi tombol kirim di layar HP.
+  if (route === '/chat') return null
   const send = (t: string) => {
     if (!t.trim()) return
     setMsgs((m) => [...m, { from: 'me', text: t }])
