@@ -9,9 +9,9 @@ function Card({ t }: { t: Talent }) {
   return (
     <article onClick={() => openTalent(t.id)} className="group cursor-pointer overflow-hidden rounded-xl border border-[#dedede] bg-white transition duration-300 hover:-translate-y-1.5 hover:border-[#ff7597] hover:shadow-[0_14px_36px_rgba(194,0,63,.16)]">
       <div className="relative aspect-[4/5] overflow-hidden">
-        <img src={t.photo} alt={t.name} loading="lazy" className="size-full object-cover transition duration-500 group-hover:scale-105" />
+        <img src={t.photo} alt={t.name} loading="lazy" className={`size-full object-cover transition duration-500 group-hover:scale-105 ${t.online ? '' : 'grayscale'}`} />
         <div className="absolute inset-0 bg-gradient-to-t from-black/25 to-transparent" />
-        <span className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[9px] font-semibold text-white ${t.online ? 'bg-[#00c954]' : 'bg-[#0061f7]'}`}>{t.online ? 'Online' : 'Offline'}</span>
+        <span className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[9px] font-semibold text-white ${t.online ? 'bg-[#00c954]' : 'bg-[#8e8e93]'}`}>{t.online ? 'Online' : 'Offline'}</span>
         <span className="absolute right-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-semibold text-brand">{t.gender}</span>
         <span className="absolute bottom-2 left-2 text-[8px] text-white/80">● {t.credit}</span>
       </div>
@@ -53,7 +53,7 @@ export default function Home() {
       if (t.age < lo || t.age > hi) return false
     }
     return true
-  })
+  }).sort((a, b) => Number(b.online) - Number(a.online))
   const apply = () => { setApplied({ q, gender, city, age }); toast('Filter diterapkan') }
   const reset = () => { setQ(''); setGender(''); setCity(''); setAge(''); setApplied({ q: '', gender: '', city: '', age: '' }) }
   const nearest = () => {

@@ -8,8 +8,8 @@ export function TalentModal({ id, onClose }: { id: string; onClose: () => void }
     <Modal onClose={onClose} wide>
       <div className="grid md:grid-cols-[1fr_1fr]">
         <div className="relative h-[240px] sm:h-[300px] md:h-auto md:min-h-[271px]">
-          <img src={t.photo} alt={t.name} className="absolute inset-0 size-full object-cover" />
-          <span className={`absolute left-3 top-3 rounded-full px-2 py-0.5 text-[10px] font-semibold text-white ${t.online ? 'bg-[#00c954]' : 'bg-[#0061f7]'}`}>{t.online ? 'Online' : 'Offline'}</span>
+          <img src={t.photo} alt={t.name} className={`absolute inset-0 size-full object-cover ${t.online ? '' : 'grayscale'}`} />
+          <span className={`absolute left-3 top-3 rounded-full px-2 py-0.5 text-[10px] font-semibold text-white ${t.online ? 'bg-[#00c954]' : 'bg-[#8e8e93]'}`}>{t.online ? 'Online' : 'Offline'}</span>
           <span className="absolute bottom-3 left-3 text-[8px] text-white/80">● {t.credit}</span>
         </div>
         <div className="flex flex-col p-5 sm:p-6">
