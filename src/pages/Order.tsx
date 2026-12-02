@@ -21,7 +21,9 @@ const Step = ({ n, children }: { n: number; children: string }) => (
 export default function Order({ params }: { params: URLSearchParams }) {
   const { go, toast, openTalent } = useApp()
   const { user } = useAuth()
-  const initialTalent = params.get('talent') || 'anastasya'
+  const requestedTalent = TALENTS.find((x) => x.id === (params.get('talent') || 'anastasya'))
+  // Hanya talent online yang boleh masuk ke alur order.
+  const initialTalent = requestedTalent?.online ? requestedTalent.id : TALENTS.find((x) => x.online)!.id
   const [talent, setTalent] = useState(initialTalent)
   const [pkg, setPkg] = useState('')
   const [dur, setDur] = useState('')
@@ -30,10 +32,7 @@ export default function Order({ params }: { params: URLSearchParams }) {
   const [note, setNote] = useState('')
   const [agree, setAgree] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [modal, setModal] = useState<'terms' | 'guide' | 'offline' | null>(() => {
-    const x = TALENTS.find((y) => y.id === initialTalent)
-    return x && !x.online ? 'offline' : null
-  })
+  const [modal, setModal] = useState<'terms' | 'guide' | null>(null)
 
   const p = PACKAGES.find((x) => x.id === pkg)
   const t = TALENTS.find((x) => x.id === talent)!
@@ -47,11 +46,10 @@ export default function Order({ params }: { params: URLSearchParams }) {
     setTalent(v)
     const next = TALENTS.find((x) => x.id === v)
     if (next && pkg && !next.packages.includes(pkg as PackageId)) setPkg('')
-    if (next && !next.online) setModal('offline')
   }
 
   const submit = () => {
-    if (!t.online) return setModal('offline')
+    if (!t.online) return toast('Talent sedang offline, pilih talent lain ya')
     const e: Record<string, string> = {}
     if (!pkg) e.pkg = 'Pilih paket'
     if (!dur) e.dur = 'Pilih durasi'
@@ -75,7 +73,7 @@ export default function Order({ params }: { params: URLSearchParams }) {
           <Step n={1}>Paket Kamu</Step>
           <div className="grid gap-x-3 gap-y-5 sm:grid-cols-2">
             <div><label className={lbl}>Nama Talent</label>
-              <Select value={talent} onChange={changeTalent}>{[...TALENTS].sort((a, b) => Number(b.online) - Number(a.online)).map((x) => <option key={x.id} value={x.id}>{x.name}{x.online ? '' : ' (Offline)'}</option>)}</Select></div>
+              <Select value={talent} onChange={changeTalent}>{TALENTS.filter((x) => x.online).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
             <div><label className={lbl}>Paket</label>
               <Select value={pkg} onChange={setPkg} className={bad('pkg')}><option value="">Tentukan paket kamu</option>{packages.map((x) => <option key={x.id} value={x.id}>{x.label} - {rupiah(x.perHour)}/jam</option>)}</Select>{err('pkg')}</div>
             <div><label className={lbl}>Durasi</label>
@@ -121,23 +119,6 @@ export default function Order({ params }: { params: URLSearchParams }) {
         </div>
       </aside>
 
-      {modal === 'offline' && (
-        <Modal onClose={() => setModal(null)}>
-          <div className="p-6 text-center">
-            <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-brand-soft ring-8 ring-brand-soft/60">
-              <span className="text-[38px] leading-none" role="img" aria-label="Minta maaf">🙏</span>
-            </div>
-            <h3 className="mt-5 text-[18px] font-bold">Maaf, talent sedang offline</h3>
-            <p className="mt-2 text-[12px] leading-relaxed text-[#6b6b6b]">
-              <b className="text-ink">{t.name}</b> belum online sekarang. Cari talent lain yang sedang online, yuk — mereka siap ngobrol.
-            </p>
-            <div className="mt-5 space-y-2">
-              <Btn className="h-11 w-full" onClick={() => { setModal(null); go('/') }}>Cari talent online</Btn>
-              <Btn variant="outline" className="h-11 w-full" onClick={() => setModal(null)}>Nanti saja</Btn>
-            </div>
-          </div>
-        </Modal>
-      )}
       {modal === 'terms' && (
         <Modal onClose={() => setModal(null)}><div className="p-6">
           <h3 className="mb-3 text-[16px] font-bold">Ketentuan Layanan</h3>
