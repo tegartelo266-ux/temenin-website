@@ -1,4 +1,4 @@
-import { TALENTS } from '../data'
+import { TALENTS, talentPackages } from '../data'
 import { Modal, Icon, useApp } from './ui'
 
 export function TalentModal({ id, onClose }: { id: string; onClose: () => void }) {
@@ -18,6 +18,16 @@ export function TalentModal({ id, onClose }: { id: string; onClose: () => void }
             <span className="flex items-center gap-1"><img src="/assets/location.svg" alt="" className="size-3.5" />{t.city}</span>
             <span className="flex items-center gap-1 text-[#6b6b6b]"><Icon n="cal" size={11} />{t.age} thn</span>
             <span className="flex items-center gap-1 text-[#6b6b6b]"><Icon n="ruler" size={11} />{t.height}cm / {t.weight}kg</span>
+          </div>
+          <div className="mt-4">
+            <p className="text-[11px] font-semibold text-[#6b6b6b]">Paket tersedia</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {talentPackages(t).map((p) => (
+                <span key={p.id} className="inline-flex items-center gap-1 rounded-full border border-brand-line bg-brand-soft px-2.5 py-1 text-[10px] font-semibold text-brand">
+                  {p.id === 'chat' ? '💬' : p.id === 'call' ? '📞' : '🎥'} {p.label}
+                </span>
+              ))}
+            </div>
           </div>
           <p className="mt-5 border-l-2 border-[#ff7597] pl-2.5 text-[11px] leading-relaxed text-[#263346]">“{t.quote}”</p>
           <p className="mt-5 text-[12px] font-semibold text-ink">Yang dia suka</p>

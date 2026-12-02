@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ADMIN_FEE, DURATIONS, PACKAGES, TALENTS, rupiah } from '../data'
+import { ADMIN_FEE, DURATIONS, PACKAGES, TALENTS, rupiah, talentPackages, type PackageId } from '../data'
 import { Icon, Modal, useApp, Btn } from '../components/ui'
 import { orders, useAuth } from '../store'
 
@@ -33,9 +33,17 @@ export default function Order({ params }: { params: URLSearchParams }) {
 
   const p = PACKAGES.find((x) => x.id === pkg)
   const t = TALENTS.find((x) => x.id === talent)!
+  const packages = talentPackages(t)
   const service = p && dur ? p.perHour * Number(dur) : 0
   const total = service ? service + ADMIN_FEE : 0
   const rows = useMemo(() => [['Biaya Layanan', service], ['Biaya Admin', service ? ADMIN_FEE : 0]] as const, [service])
+
+  // Kalau talent diganti, buang paket lama yang tidak tersedia untuk talent baru.
+  const changeTalent = (v: string) => {
+    setTalent(v)
+    const next = TALENTS.find((x) => x.id === v)
+    if (next && pkg && !next.packages.includes(pkg as PackageId)) setPkg('')
+  }
 
   const submit = () => {
     const e: Record<string, string> = {}
@@ -61,9 +69,9 @@ export default function Order({ params }: { params: URLSearchParams }) {
           <Step n={1}>Paket Kamu</Step>
           <div className="grid gap-x-3 gap-y-5 sm:grid-cols-2">
             <div><label className={lbl}>Nama Talent</label>
-              <Select value={talent} onChange={setTalent}>{TALENTS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
+              <Select value={talent} onChange={changeTalent}>{TALENTS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
             <div><label className={lbl}>Paket</label>
-              <Select value={pkg} onChange={setPkg} className={bad('pkg')}><option value="">Tentukan paket kamu</option>{PACKAGES.map((x) => <option key={x.id} value={x.id}>{x.label} - {rupiah(x.perHour)}/jam</option>)}</Select>{err('pkg')}</div>
+              <Select value={pkg} onChange={setPkg} className={bad('pkg')}><option value="">Tentukan paket kamu</option>{packages.map((x) => <option key={x.id} value={x.id}>{x.label} - {rupiah(x.perHour)}/jam</option>)}</Select>{err('pkg')}</div>
             <div><label className={lbl}>Durasi</label>
               <Select value={dur} onChange={setDur} className={bad('dur')}><option value="">Tentukan durasinya</option>{DURATIONS.map((d) => <option key={d} value={d}>{d} Jam</option>)}</Select>{err('dur')}</div>
             <div><label className={lbl}>Jam Mulai</label>
@@ -123,7 +131,7 @@ export default function Order({ params }: { params: URLSearchParams }) {
         <Modal onClose={() => setModal(null)}><div className="p-6">
           <h3 className="mb-3 text-[16px] font-bold">Panduan Paket</h3>
           <div className="space-y-2">
-            {PACKAGES.map((x) => (
+            {packages.map((x) => (
               <button key={x.id} onClick={() => { setPkg(x.id); setModal(null); toast(`Paket ${x.label} dipilih`) }} className="flex w-full items-center justify-between rounded-lg border border-line p-3 text-left transition hover:border-[#ff7597] hover:bg-brand-soft">
                 <span><b className="text-[13px]">{x.label}</b><span className="block text-[11px] text-[#6b6b6b]">{x.id === 'chat' ? 'Ngobrol lewat chat di website' : x.id === 'call' ? 'Telepon suara langsung' : 'Tatap muka lewat video'}</span></span>
                 <b className="text-[12px] text-brand">{rupiah(x.perHour)}/jam</b>
