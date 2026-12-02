@@ -65,6 +65,8 @@ public/assets/         # gambar talent & ikon sosial media
 
 Login Google memakai **Google Identity Services** dan membutuhkan OAuth Client ID.
 
+> Selama `VITE_GOOGLE_CLIENT_ID` belum diisi, halaman login memakai **pemilih akun Google simulasi** (ditandai jelas “Mode prototipe”). Isi variabel di bawah untuk mengaktifkan login Google asli.
+
 1. Buka [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials).
 2. Buat **OAuth client ID** dengan tipe **Web application**.
 3. Tambahkan **Authorized JavaScript origins**:
