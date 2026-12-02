@@ -19,6 +19,16 @@ export const users = {
     write('tmn_users', [...list, u]); return u
   },
   login: (email: string, password: string) => users.all().find((u) => u.email === email.toLowerCase() && u.password === password) || null,
+  /** Masuk/daftar memakai akun Google yang emailnya sudah diverifikasi. */
+  google(email: string, name: string): User {
+    const mail = email.toLowerCase()
+    const list = users.all()
+    const found = list.find((u) => u.email === mail)
+    if (found) return found
+    const u = { id: crypto.randomUUID(), name, email: mail, password: crypto.randomUUID() }
+    write('tmn_users', [...list, u])
+    return u
+  },
 }
 export const session = {
   get: () => { const id = read<string | null>('tmn_session', null); return users.all().find((u) => u.id === id) || null },

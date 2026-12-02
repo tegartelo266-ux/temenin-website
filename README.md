@@ -61,6 +61,23 @@ src/
 public/assets/         # gambar talent & ikon sosial media
 ```
 
+## Login dengan Google
+
+Login Google memakai **Google Identity Services** dan membutuhkan OAuth Client ID.
+
+1. Buka [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials).
+2. Buat **OAuth client ID** dengan tipe **Web application**.
+3. Tambahkan **Authorized JavaScript origins**:
+   - `https://temenin-website.vercel.app`
+   - `http://localhost:8443`
+4. Salin Client ID (`...apps.googleusercontent.com`), lalu isi:
+   - Lokal: buat `.env.local` berisi `VITE_GOOGLE_CLIENT_ID=...`
+   - Vercel: **Project → Settings → Environment Variables** → `VITE_GOOGLE_CLIENT_ID`, lalu redeploy.
+
+Jika OAuth consent screen masih berstatus **Testing**, tambahkan email pengguna sebagai **Test user** agar bisa login.
+
+> Catatan: prototipe ini memvalidasi ID token di sisi klien. Untuk produksi, verifikasi token di server.
+
 ## Catatan
 
 Ini adalah prototipe. Pembayaran QRIS dan balasan chat **disimulasikan**; tidak ada transaksi atau koneksi ke layanan pembayaran sungguhan. Semua data pengguna dan pesanan disimpan di `localStorage` browser.
