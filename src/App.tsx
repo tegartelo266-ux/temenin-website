@@ -35,6 +35,22 @@ function AppShell() {
     userRef.current = user
   }, [user])
 
+  // Setelah login Google (redirect kembali ke "/"), arahkan admin ke dashboard.
+  useEffect(() => {
+    if (!user) return
+    const raw = localStorage.getItem('tmn_oauth_next')
+    if (!raw) return
+    localStorage.removeItem('tmn_oauth_next')
+    try {
+      const parsed = JSON.parse(raw) as { next?: string; at?: number }
+      if (!parsed.next || !parsed.at || Date.now() - parsed.at > 10 * 60 * 1000) return
+      const target = user.role === 'admin' && (parsed.next === '/' || parsed.next === '') ? '/admin' : parsed.next
+      if (window.location.hash.replace(/^#/, '') !== target) window.location.hash = target
+    } catch {
+      /* abaikan */
+    }
+  }, [user])
+
   const [loc, setLoc] = useState(parse)
   const [leaving, setLeaving] = useState(false)
   const [talentId, setTalentId] = useState<string | null>(null)

@@ -3,13 +3,15 @@ import { supabase } from './lib/supabase'
 
 export type User = { id: string; name: string; email: string; role: 'user' | 'admin' }
 
+type AuthResult = { error: string | null; user: User | null }
+
 type AuthValue = {
   user: User | null
   loading: boolean
-  signIn: (email: string, password: string) => Promise<string | null>
-  signUp: (name: string, email: string, password: string) => Promise<string | null>
+  signIn: (email: string, password: string) => Promise<AuthResult>
+  signUp: (name: string, email: string, password: string) => Promise<AuthResult>
   signOut: () => Promise<void>
-  refresh: () => Promise<void>
+  refresh: () => Promise<User | null>
 }
 
 const AuthCtx = createContext<AuthValue>(null as never)
@@ -49,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const next = await loadProfile()
     setUser(next)
     setLoading(false)
+    return next
   }, [])
 
   useEffect(() => {
@@ -60,26 +63,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh])
 
   const signIn = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string): Promise<AuthResult> => {
       const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
-      if (error) return friendly(error.message)
-      await refresh()
-      return null
+      if (error) return { error: friendly(error.message), user: null }
+      const next = await refresh()
+      return { error: null, user: next }
     },
     [refresh],
   )
 
   const signUp = useCallback(
-    async (name: string, email: string, password: string) => {
+    async (name: string, email: string, password: string): Promise<AuthResult> => {
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         options: { data: { name: name.trim() } },
       })
-      if (error) return friendly(error.message)
-      if (!data.session) return 'Cek email untuk konfirmasi akun, lalu masuk.'
-      await refresh()
-      return null
+      if (error) return { error: friendly(error.message), user: null }
+      if (!data.session) return { error: 'Cek email untuk konfirmasi akun, lalu masuk.', user: null }
+      const next = await refresh()
+      return { error: null, user: next }
     },
     [refresh],
   )

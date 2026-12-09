@@ -36,15 +36,19 @@ export default function Auth({ mode, params }: { mode: 'login' | 'register'; par
     if (!/\S+@\S+\.\S+/.test(email)) return setError('Email tidak valid.')
     if (pw.length < 6) return setError('Kata sandi minimal 6 karakter.')
     setBusy(true)
-    const msg = reg ? await signUp(name.trim(), email, pw) : await signIn(email, pw)
+    const res = reg ? await signUp(name.trim(), email, pw) : await signIn(email, pw)
     setBusy(false)
-    if (msg) return setError(msg)
+    if (res.error) return setError(res.error)
     toast(reg ? `Akun dibuat. Selamat datang, ${name.trim()}!` : 'Berhasil masuk.')
-    window.location.hash = next
+    localStorage.removeItem('tmn_oauth_next')
+    // Admin langsung masuk dashboard; user biasa ke halaman tujuan.
+    const target = res.user?.role === 'admin' && (next === '/' || next === '') ? '/admin' : next
+    window.location.hash = target
   }
 
   const google = async () => {
     setError('')
+    localStorage.setItem('tmn_oauth_next', JSON.stringify({ next, at: Date.now() }))
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -52,7 +56,10 @@ export default function Auth({ mode, params }: { mode: 'login' | 'register'; par
         queryParams: { prompt: 'select_account' },
       },
     })
-    if (oauthError) setError(oauthError.message)
+    if (oauthError) {
+      localStorage.removeItem('tmn_oauth_next')
+      setError(oauthError.message)
+    }
   }
 
   return (
