@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
-import { TALENTS, type Talent } from '../data'
+import { type Talent } from '../data'
+import { useTalents } from '../talentStore'
 import { Icon, useApp, Btn } from '../components/ui'
 
 const field = 'h-10 w-full rounded-md border border-[#dedede] bg-[#f4f4f4] px-3 text-[12px] text-ink outline-none transition focus:border-brand focus:bg-white sm:h-[34px] sm:text-[11px]'
@@ -41,9 +42,10 @@ export default function Home() {
   const [age, setAge] = useState('')
   const [applied, setApplied] = useState({ q: '', gender: '', city: '', age: '' })
   const filterRef = useRef<HTMLDivElement>(null)
-  const cities = useMemo(() => [...new Set(TALENTS.map((t) => t.city))].sort(), [])
+  const talents = useTalents()
+  const cities = useMemo(() => [...new Set(talents.map((t) => t.city))].sort(), [talents])
 
-  const list = TALENTS.filter((t) => {
+  const list = talents.filter((t) => {
     const a = applied
     if (a.q && !t.name.toLowerCase().includes(a.q.toLowerCase()) && !t.city.toLowerCase().includes(a.q.toLowerCase())) return false
     if (a.gender && t.gender !== a.gender) return false

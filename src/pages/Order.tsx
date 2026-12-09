@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { ADMIN_FEE, DURATIONS, PACKAGES, TALENTS, rupiah, talentPackages, type PackageId } from '../data'
+import { ADMIN_FEE, DURATIONS, PACKAGES, rupiah, talentPackages, type PackageId } from '../data'
+import { useTalents } from '../talentStore'
 import { Icon, Modal, useApp, Btn } from '../components/ui'
 import { orders, useAuth } from '../store'
 
@@ -21,9 +22,10 @@ const Step = ({ n, children }: { n: number; children: string }) => (
 export default function Order({ params }: { params: URLSearchParams }) {
   const { go, toast, openTalent } = useApp()
   const { user } = useAuth()
-  const requestedTalent = TALENTS.find((x) => x.id === (params.get('talent') || 'anastasya'))
+  const talents = useTalents()
+  const requestedTalent = talents.find((x) => x.id === (params.get('talent') || 'anastasya'))
   // Hanya talent online yang boleh masuk ke alur order.
-  const initialTalent = requestedTalent?.online ? requestedTalent.id : TALENTS.find((x) => x.online)!.id
+  const initialTalent = requestedTalent?.online ? requestedTalent.id : (talents.find((x) => x.online) ?? talents[0])?.id ?? ''
   const [talent, setTalent] = useState(initialTalent)
   const [pkg, setPkg] = useState('')
   const [dur, setDur] = useState('')
@@ -35,8 +37,8 @@ export default function Order({ params }: { params: URLSearchParams }) {
   const [modal, setModal] = useState<'terms' | 'guide' | null>(null)
 
   const p = PACKAGES.find((x) => x.id === pkg)
-  const t = TALENTS.find((x) => x.id === talent)!
-  const packages = talentPackages(t)
+  const t = talents.find((x) => x.id === talent)
+  const packages = t ? talentPackages(t) : []
   const service = p && dur ? p.perHour * Number(dur) : 0
   const total = service ? service + ADMIN_FEE : 0
   const rows = useMemo(() => [['Biaya Layanan', service], ['Biaya Admin', service ? ADMIN_FEE : 0]] as const, [service])
@@ -44,11 +46,12 @@ export default function Order({ params }: { params: URLSearchParams }) {
   // Kalau talent diganti, buang paket lama yang tidak tersedia untuk talent baru.
   const changeTalent = (v: string) => {
     setTalent(v)
-    const next = TALENTS.find((x) => x.id === v)
+    const next = talents.find((x) => x.id === v)
     if (next && pkg && !next.packages.includes(pkg as PackageId)) setPkg('')
   }
 
   const submit = () => {
+    if (!t) return toast('Talent tidak tersedia')
     if (!t.online) return toast('Talent sedang offline, pilih talent lain ya')
     const e: Record<string, string> = {}
     if (!pkg) e.pkg = 'Pilih paket'
@@ -66,6 +69,16 @@ export default function Order({ params }: { params: URLSearchParams }) {
   const bad = (k: string) => (errors[k] ? 'border-brand' : '')
   const card = 'rounded-lg border border-line bg-white p-4 sm:p-5'
 
+  if (!t) {
+    return (
+      <div className="mx-auto max-w-md px-5 pt-16 text-center">
+        <p className="font-bold">Talent tidak tersedia</p>
+        <p className="mt-1 text-[12px] text-[#6b6b6b]">Talent yang kamu pilih sudah tidak ada. Yuk pilih talent lain.</p>
+        <Btn className="mt-4 h-9 px-5" onClick={() => go('/')}>Cari talent lain</Btn>
+      </div>
+    )
+  }
+
   return (
     <div className="mx-auto grid w-full max-w-[1100px] items-start gap-4 px-4 pt-6 sm:px-5 lg:grid-cols-[1fr_240px]">
       <div className="stagger mx-auto w-full max-w-[607px] space-y-4 lg:ml-auto">
@@ -73,7 +86,7 @@ export default function Order({ params }: { params: URLSearchParams }) {
           <Step n={1}>Paket Kamu</Step>
           <div className="grid gap-x-3 gap-y-5 sm:grid-cols-2">
             <div><label className={lbl}>Nama Talent</label>
-              <Select value={talent} onChange={changeTalent}>{TALENTS.filter((x) => x.online).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
+              <Select value={talent} onChange={changeTalent}>{talents.filter((x) => x.online).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
             <div><label className={lbl}>Paket</label>
               <Select value={pkg} onChange={setPkg} className={bad('pkg')}><option value="">Tentukan paket kamu</option>{packages.map((x) => <option key={x.id} value={x.id}>{x.label} - {rupiah(x.perHour)}/jam</option>)}</Select>{err('pkg')}</div>
             <div><label className={lbl}>Durasi</label>

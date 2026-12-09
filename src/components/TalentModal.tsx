@@ -1,11 +1,15 @@
 import { useState } from 'react'
-import { TALENTS, talentPackages } from '../data'
+import { talentPackages } from '../data'
+import { useTalents } from '../talentStore'
 import { Modal, Icon, useApp, Btn } from './ui'
 
 export function TalentModal({ id, onClose }: { id: string; onClose: () => void }) {
   const { go } = useApp()
+  const talents = useTalents()
   const [offline, setOffline] = useState(false)
-  const t = TALENTS.find((x) => x.id === id)!
+  const t = talents.find((x) => x.id === id)
+
+  if (!t) return null
 
   return (
     <Modal onClose={onClose} wide={!offline}>

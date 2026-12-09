@@ -8,6 +8,7 @@ import { Header, Footer, ChatFab } from './components/Layout'
 import { TalentModal } from './components/TalentModal'
 import Home from './pages/Home'
 import Order from './pages/Order'
+import Admin from './pages/Admin'
 import { Layanan, Promo, Blog } from './pages/Info'
 
 const parse = () => {
@@ -65,14 +66,22 @@ export default function App() {
     }
   })()
 
+  const isAdmin = loc.path === '/admin'
+
   return (
     <AuthCtx.Provider value={{ user, setUser }}>
     <AppCtx.Provider value={ctx}>
-      <Header />
-      <main key={loc.path} className={`min-h-[60vh] ${leaving ? 'page-out' : 'page-in'}`}>{page}</main>
-      <Footer />
-      <ChatFab />
-      {talentId && <TalentModal id={talentId} onClose={() => setTalentId(null)} />}
+      {isAdmin ? (
+        <Admin />
+      ) : (
+        <>
+          <Header />
+          <main key={loc.path} className={`min-h-[60vh] ${leaving ? 'page-out' : 'page-in'}`}>{page}</main>
+          <Footer />
+          <ChatFab />
+          {talentId && <TalentModal id={talentId} onClose={() => setTalentId(null)} />}
+        </>
+      )}
       {msg && <div key={msg.k} className="fixed bottom-24 left-1/2 z-[60] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 animate-toast rounded-full bg-ink px-5 py-2.5 text-center text-[12px] font-medium text-white shadow-xl sm:bottom-6">{msg.t}</div>}
     </AppCtx.Provider>
     </AuthCtx.Provider>

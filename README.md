@@ -61,6 +61,19 @@ src/
 public/assets/         # gambar talent & ikon sosial media
 ```
 
+## Dashboard admin (prototipe)
+
+Buka **`/#/admin`** (juga ada tautan “Admin” di footer).
+
+- **Ringkasan** — jumlah talent, online/offline, dan chat yang belum dibaca.
+- **Talent** — tambah, edit, hapus talent; atur status online/offline; pilih paket yang tersedia (Chatting/Telepon/Video Call); upload foto atau tempel URL.
+- **Chat keluhan** — pesan dari widget “Chat admin” di website masuk ke sini. Admin bisa membalas, dan balasan langsung muncul di widget pengunjung.
+- **Reset data** — mengembalikan 12 talent contoh.
+
+Catatan:
+- Semua perubahan disimpan di **localStorage** browser ini (belum ada backend). Untuk mencoba alur CS, buka website di tab lain lalu kirim pesan lewat widget chat.
+- Dashboard ini belum memakai autentikasi server; jangan dipakai untuk data produksi.
+
 ## Login dengan Google
 
 Login Google memakai **Google Identity Services** dan membutuhkan OAuth Client ID.

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { PACKAGES, TALENTS } from '../data'
+import { PACKAGES } from '../data'
+import { useTalents } from '../talentStore'
 import { orders, useAuth, type Order } from '../store'
 import { Icon, useApp, Btn } from '../components/ui'
 
@@ -10,6 +11,7 @@ const hms = (s: number) => [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 6
 export default function Chat({ params }: { params: URLSearchParams }) {
   const { user } = useAuth()
   const { go, toast } = useApp()
+  const talents = useTalents()
   const [list, setList] = useState(() => orders.mine(user!.id).filter((o) => o.status === 'paid'))
   const [id, setId] = useState(params.get('order') || list[0]?.id || '')
   const [val, setVal] = useState('')
@@ -35,10 +37,19 @@ export default function Chat({ params }: { params: URLSearchParams }) {
     </div>
   )
   const o = order || list[0]
-  const t = TALENTS.find((x) => x.id === o.talentId)!
+  const t = talents.find((x) => x.id === o.talentId)
   const pkg = PACKAGES.find((x) => x.id === o.pkg)!
   const remain = Math.max(0, Math.floor(((o.paidAt || 0) + o.dur * 3600_000 - now) / 1000))
   const over = remain === 0
+
+  if (!t) return (
+    <div className="mx-auto max-w-md px-5 pt-16 text-center">
+      <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-brand-soft text-brand"><Icon n="chat" size={28} /></div>
+      <h2 className="mt-4 text-[18px] font-bold">Talent tidak tersedia</h2>
+      <p className="mt-1 text-[12px] text-[#6b6b6b]">Talent untuk sesi chat ini sudah dihapus admin.</p>
+      <Btn className="mt-5 h-10 px-6" onClick={() => go('/')}>Cari talent lain</Btn>
+    </div>
+  )
 
   const send = (e: React.FormEvent) => {
     e.preventDefault()
@@ -56,7 +67,7 @@ export default function Chat({ params }: { params: URLSearchParams }) {
       <aside className={`${list.length > 1 ? '' : 'hidden md:block'} shrink-0 border-b border-line md:max-h-none md:overflow-auto md:border-b-0 md:border-r`}>
         <p className="px-4 pb-2 pt-3 text-[12px] font-bold md:py-3">Chat saya</p>
         <div className="flex gap-2 overflow-x-auto px-3 pb-3 md:block md:overflow-visible md:p-0">
-          {list.map((x) => { const tt = TALENTS.find((y) => y.id === x.talentId)!; const last = x.msgs[x.msgs.length - 1]
+          {list.map((x) => { const tt = talents.find((y) => y.id === x.talentId); if (!tt) return null; const last = x.msgs[x.msgs.length - 1]
             return (
               <button key={x.id} onClick={() => { setId(x.id); setCall(null) }} className={`flex w-auto shrink-0 items-center gap-2 rounded-full border px-2.5 py-1.5 text-left transition md:w-full md:gap-3 md:rounded-none md:border-0 md:px-4 md:py-3 ${x.id === o.id ? 'border-brand-line bg-brand-soft' : 'border-line hover:bg-brand-soft'}`}>
                 <img src={tt.photo} alt="" className="size-7 rounded-full object-cover md:size-10" />

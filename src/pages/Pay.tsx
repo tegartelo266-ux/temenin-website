@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { PACKAGES, TALENTS, ADMIN_FEE, rupiah } from '../data'
+import { PACKAGES, ADMIN_FEE, rupiah } from '../data'
+import { useTalents } from '../talentStore'
 import { orders } from '../store'
 import { Icon, useApp, Btn } from '../components/ui'
 
@@ -31,6 +32,7 @@ const LIMIT = 15 * 60
 
 export default function Pay({ params }: { params: URLSearchParams }) {
   const { go, toast } = useApp()
+  const talents = useTalents()
   const id = params.get('order') || ''
   const [order, setOrder] = useState(() => orders.get(id))
   const [now, setNow] = useState(Date.now())
@@ -40,7 +42,8 @@ export default function Pay({ params }: { params: URLSearchParams }) {
   useEffect(() => { if (order?.status === 'paid' && phase === 'wait') go(`/chat?order=${order.id}`) }, []) // eslint-disable-line
 
   if (!order) return <div className="mx-auto max-w-md px-5 pt-16 text-center"><p className="font-bold">Pesanan tidak ditemukan</p><Btn className="mt-4 h-9 px-5" onClick={() => go('/')}>Ke beranda</Btn></div>
-  const t = TALENTS.find((x) => x.id === order.talentId)!
+  const t = talents.find((x) => x.id === order.talentId)
+  if (!t) return <div className="mx-auto max-w-md px-5 pt-16 text-center"><p className="font-bold">Talent tidak tersedia</p><p className="mt-1 text-[12px] text-[#6b6b6b]">Talent untuk pesanan ini sudah dihapus admin.</p><Btn className="mt-4 h-9 px-5" onClick={() => go('/')}>Cari talent lain</Btn></div>
   const p = PACKAGES.find((x) => x.id === order.pkg)!
   const left = Math.max(0, LIMIT - Math.floor((now - order.createdAt) / 1000))
   const expired = left === 0 && phase === 'wait'

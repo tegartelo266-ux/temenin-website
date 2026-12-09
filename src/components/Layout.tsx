@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon, useApp, Btn } from './ui'
 import { session, useAuth } from '../store'
+import { supportStore, useSupportThreads } from '../supportStore'
 
 const NAV = [
   { label: 'Pilih Talent', to: '/' },
@@ -99,7 +100,7 @@ export function Footer() {
         </div>
         {col('Home', [['Beranda', '/'], ['Pilih talent', '/'], ['Order', '/order'], ['Layanan', '/layanan'], ['Blog', '/blog']])}
         {col('Customer Service', [['Mobile App', 'x'], ['Desktop App', 'x'], ['How To Use', '/layanan']])}
-        {col('All Pages', [['Home', '/'], ['App', 'x'], ['Blogs', '/blog'], ['Blog Open', '/blog'], ['Contact', 'x'], ['Privacy Policy', 'x'], ['404', 'x']])}
+        {col('All Pages', [['Home', '/'], ['Admin', '/admin'], ['Blogs', '/blog'], ['Blog Open', '/blog'], ['Contact', 'x'], ['Privacy Policy', 'x'], ['404', 'x']])}
         <div className="col-span-2 md:col-span-1">
           <h4 className="mb-3 text-[13px] font-bold text-ink">Stay Connected</h4>
           <p className="mb-3 text-[12px] text-[#6b6b6b]">Subscribe untuk info talent baru</p>
@@ -114,43 +115,47 @@ export function Footer() {
   )
 }
 
-type Msg = { from: 'me' | 'bot'; text: string }
 export function ChatFab() {
   const { go, route } = useApp()
+  const { user } = useAuth()
   const [open, setOpen] = useState(false)
-  const [msgs, setMsgs] = useState<Msg[]>([{ from: 'bot', text: 'Halo! Aku admin Temenin. Mau dibantu cari talent atau cara order?' }])
+  const [cid] = useState(() => supportStore.clientId())
+  const threads = useSupportThreads()
+  const thread = threads.find((t) => t.id === cid)
+  const msgs = thread?.msgs ?? []
+  const unread = thread ? supportStore.unreadForUser(thread) : 0
   const [val, setVal] = useState('')
-  const [typing, setTyping] = useState(false)
   const end = useRef<HTMLDivElement>(null)
-  useEffect(() => end.current?.scrollIntoView({ behavior: 'smooth' }), [msgs, typing, open])
+  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs.length, open])
+  useEffect(() => { if (open && thread) supportStore.markUserRead(thread.id) }, [open, thread?.msgs.length])
   // Di halaman chat, widget admin menutupi tombol kirim di layar HP.
   if (route === '/chat') return null
-  const send = (t: string) => {
-    if (!t.trim()) return
-    setMsgs((m) => [...m, { from: 'me', text: t }])
+  const send = (text: string) => {
+    if (!text.trim()) return
+    supportStore.sendUser(text, { name: user?.name || 'Pengunjung', email: user?.email })
     setVal('')
-    setTyping(true)
-    const l = t.toLowerCase()
-    const reply = l.includes('order') || l.includes('pesan') ? 'Gampang! Pilih talent, klik "Mulai Ngobrol", isi form order, bayar dengan QRIS, lalu kamu langsung bisa chat dengan talent di website.'
-      : l.includes('harga') || l.includes('bayar') ? 'Chatting mulai Rp 30.000/jam, telepon Rp 45.000/jam, video call Rp 70.000/jam. Biaya admin Rp 1.000.'
-      : 'Terima kasih! Admin kami akan segera membalas. Kamu juga bisa cek halaman Chat setelah order.'
-    setTimeout(() => { setTyping(false); setMsgs((m) => [...m, { from: 'bot', text: reply }]) }, 900)
   }
+  const waiting = msgs.length > 0 && msgs[msgs.length - 1].from === 'user'
   return (
     <>
       {open && (
         <div className="fixed bottom-24 right-4 z-40 flex h-[420px] max-h-[calc(100dvh-130px)] w-[calc(100vw-32px)] max-w-[330px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl animate-pop sm:right-8 sm:w-[calc(100vw-40px)]">
           <div className="flex items-center justify-between bg-brand px-4 py-3 text-white">
-            <div><p className="text-[13px] font-bold">Admin Temenin</p><p className="text-[11px] opacity-80">Biasanya membalas dalam 1 menit</p></div>
+            <div><p className="text-[13px] font-bold">Admin Temenin</p><p className="text-[11px] opacity-80">Admin akan membalas di sini</p></div>
             <button onClick={() => setOpen(false)} aria-label="Tutup chat"><Icon n="close" size={18} /></button>
           </div>
           <div className="flex-1 space-y-2 overflow-auto bg-[#f8f8f8] p-3">
-            {msgs.map((m, i) => (
-              <div key={i} className={`flex animate-slide-up ${m.from === 'me' ? 'justify-end' : ''}`}>
-                <p className={`max-w-[80%] rounded-2xl px-3 py-2 text-[12px] leading-relaxed ${m.from === 'me' ? 'bg-brand text-white' : 'bg-white shadow-sm'}`}>{m.text}</p>
+            {msgs.length === 0 && (
+              <div className="flex">
+                <p className="max-w-[80%] rounded-2xl bg-white px-3 py-2 text-[12px] leading-relaxed shadow-sm">Halo! Aku admin Temenin. Mau dibantu cari talent atau cara order?</p>
+              </div>
+            )}
+            {msgs.map((m) => (
+              <div key={m.id} className={`flex animate-slide-up ${m.from === 'user' ? 'justify-end' : ''}`}>
+                <p className={`max-w-[80%] rounded-2xl px-3 py-2 text-[12px] leading-relaxed ${m.from === 'user' ? 'bg-brand text-white' : 'bg-white shadow-sm'}`}>{m.text}</p>
               </div>
             ))}
-            {typing && <p className="w-fit rounded-2xl bg-white px-3 py-2 text-[12px] text-[#999] shadow-sm">Mengetik...</p>}
+            {waiting && <p className="w-fit rounded-2xl bg-white px-3 py-2 text-[11px] text-[#999] shadow-sm">Pesanmu sudah diterima admin.</p>}
             <div ref={end} />
           </div>
           <div className="flex flex-wrap gap-1.5 border-t border-line bg-white px-3 pt-2">
@@ -163,8 +168,9 @@ export function ChatFab() {
           </form>
         </div>
       )}
-      <button onClick={() => setOpen(!open)} aria-label="Chat admin" className="fixed bottom-5 right-4 z-40 flex size-[52px] items-center justify-center rounded-full bg-brand text-white shadow-[0_8px_24px_rgba(194,0,63,.4)] transition hover:scale-110 active:scale-95 sm:bottom-6 sm:right-8">
+      <button onClick={() => setOpen(!open)} aria-label="Chat admin" className="fixed bottom-5 right-4 z-40 flex size-[52px] items-center justify-center rounded-full bg-brand text-white shadow-[0_8px_24px_rgba(194,0,63,.4)] transition hover:scale-110 active:scale-95 sm:bottom-6 sm:right-8 relative">
         <Icon n={open ? 'close' : 'chat'} size={22} />
+        {!open && unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex size-5 items-center justify-center rounded-full bg-[#00c954] text-[9px] font-bold text-white ring-2 ring-white">{unread > 9 ? '9+' : unread}</span>}
       </button>
     </>
   )

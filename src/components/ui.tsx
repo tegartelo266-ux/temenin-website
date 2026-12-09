@@ -23,6 +23,13 @@ const paths: Record<string, ReactNode> = {
   check: <path d="m5 12 5 5 9-10" />,
   heart: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.600-7 10-7 10Z" />,
   arrow: <path d="M5 12h14m-6-6 6 6-6 6" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  edit: <><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m14 6 4 4" /></>,
+  trash: <><path d="M4 7h16M9 7V4h6v3" /><path d="m6 7 1 13h10l1-13" /><path d="M10 11v5M14 11v5" /></>,
+  grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
+  users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><path d="M16.5 7.5a3 3 0 0 1 0 6M17 14c2.7 0 4.5 2 4.5 5" /></>,
+  inbox: <><path d="M4 5h16v14H4z" /><path d="m4 13 4-3 4 4 4-4 4 3" /></>,
+  home: <><path d="m4 11 8-7 8 7" /><path d="M6 10v10h12V10" /></>,
 }
 
 export function Icon({ n, size = 14, className = '' }: { n: keyof typeof paths; size?: number; className?: string }) {
