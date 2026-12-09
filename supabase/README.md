@@ -8,6 +8,8 @@ Project: `https://bqyjbzgzzfgrtiibaczt.supabase.co`
 2. Copy seluruh isi `supabase/schema.sql`.
 3. Klik **Run**. Hasil yang diharapkan: **Success. No rows returned**.
 
+Urutan file: `01-profiles.sql` → `02-talents.sql` → `03-orders.sql` → `04-support.sql` → `05-storage-realtime.sql` → `06-grants.sql`.
+
 Schema membuat:
 
 - `profiles` (role user/admin)
