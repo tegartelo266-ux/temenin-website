@@ -47,9 +47,12 @@ export default function Auth({ mode, params }: { mode: 'login' | 'register'; par
     setError('')
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/#/` },
+      options: {
+        redirectTo: `${window.location.origin}${window.location.pathname}`,
+        queryParams: { prompt: 'select_account' },
+      },
     })
-    if (oauthError) setError('Login Google belum dikonfigurasi. Gunakan email & kata sandi dulu.')
+    if (oauthError) setError(oauthError.message)
   }
 
   return (

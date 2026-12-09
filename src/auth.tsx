@@ -32,10 +32,11 @@ async function loadProfile(): Promise<User | null> {
   if (!authUser) return null
 
   const { data } = await supabase.from('profiles').select('name,email,role').eq('id', authUser.id).maybeSingle()
+  const meta = authUser.user_metadata as { name?: string; full_name?: string } | undefined
   return {
     id: authUser.id,
     email: (data?.email as string) || authUser.email || '',
-    name: (data?.name as string) || (authUser.user_metadata?.name as string) || authUser.email?.split('@')[0] || 'User',
+    name: meta?.full_name || meta?.name || (data?.name as string) || authUser.email?.split('@')[0] || 'User',
     role: (data?.role as 'user' | 'admin') || 'user',
   }
 }

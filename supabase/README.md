@@ -60,11 +60,29 @@ Vercel: **Project → Settings → Environment Variables** → tambahkan dua var
 
 > **Jangan pernah** memakai `service_role` key di frontend. Yang dipakai hanya publishable/anon key + RLS.
 
-## 5. Login Google (nanti)
+## 5. Login Google
 
-Supabase mendukung Google OAuth. Butuh OAuth Client ID dari Google Cloud:
+Butuh OAuth Client dari Google Cloud (sekali saja).
 
-- Authorized redirect URI: `https://bqyjbzgzzfgrtiibaczt.supabase.co/auth/v1/callback`
-- Lalu aktifkan provider Google di **Authentication → Providers → Google**.
+**Google Cloud Console** → APIs & Services → Credentials:
 
-Untuk tahap awal, gunakan email/password dulu.
+1. Isi **OAuth consent screen** (External):
+   - App name: **Temenin**
+   - User support email + developer contact: emailmu
+   - Scopes: `email`, `profile`, `openid`
+   - Kalau masih **Testing**, tambahkan email Google yang mau login di **Test users**.
+2. **Create credentials → OAuth client ID → Web application**:
+   - Authorized JavaScript origins: `https://bqyjbzgzzfgrtiibaczt.supabase.co`
+   - **Authorized redirect URI:** `https://bqyjbzgzzfgrtiibaczt.supabase.co/auth/v1/callback`
+3. Copy **Client ID** dan **Client Secret**.
+
+**Supabase Dashboard**:
+
+4. **Authentication → Providers → Google** → **Enable**.
+5. Paste Client ID + Client Secret → **Save**.
+6. **Authentication → URL Configuration**:
+   - Site URL: `https://temenin-website.vercel.app`
+   - Redirect URLs: `http://localhost:8443/**` dan `https://temenin-website.vercel.app/**`
+7. Opsional: jalankan `supabase/07-google-profile-name.sql` agar nama user Google memakai `full_name`.
+
+Setelah itu tombol **“Lanjutkan dengan Google”** di halaman Masuk/Daftar akan mengarah ke Google, lalu kembali ke aplikasi dengan sesi aktif.
