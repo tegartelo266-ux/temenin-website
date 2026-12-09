@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ADMIN_FEE, DURATIONS, PACKAGES, rupiah, talentPackages, type PackageId } from '../data'
 import { useTalents } from '../talentStore'
 import { Icon, Modal, useApp, Btn } from '../components/ui'
@@ -27,8 +27,9 @@ export default function Order({ params }: { params: URLSearchParams }) {
   const requestedTalent = talents.find((x) => x.id === (params.get('talent') || 'anastasya'))
   // Hanya talent online yang boleh masuk ke alur order.
   const initialTalent = requestedTalent?.online ? requestedTalent.id : (talents.find((x) => x.online) ?? talents[0])?.id ?? ''
+  const wantedPkg = params.get('pkg') || ''
   const [talent, setTalent] = useState(initialTalent)
-  const [pkg, setPkg] = useState('')
+  const [pkg, setPkg] = useState(wantedPkg)
   const [dur, setDur] = useState('')
   const [time, setTime] = useState('')
   const [name, setName] = useState(user?.name.split(' ')[0] ?? '')
@@ -44,6 +45,12 @@ export default function Order({ params }: { params: URLSearchParams }) {
   const service = p && dur ? p.perHour * Number(dur) : 0
   const total = service ? service + ADMIN_FEE : 0
   const rows = useMemo(() => [['Biaya Layanan', service], ['Biaya Admin', service ? ADMIN_FEE : 0]] as const, [service])
+
+  // Kalau paket dari URL tidak tersedia untuk talent ini, kosongkan.
+  useEffect(() => {
+    if (!t) return
+    if (pkg && !t.packages.includes(pkg as PackageId)) setPkg('')
+  }, [t, pkg])
 
   // Kalau talent diganti, buang paket lama yang tidak tersedia untuk talent baru.
   const changeTalent = (v: string) => {

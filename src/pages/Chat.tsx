@@ -3,7 +3,9 @@ import { PACKAGES } from '../data'
 import { useTalents } from '../talentStore'
 import { addOrderMessage, listOrderMessages, myOrders, type Order } from '../orders'
 import { useAuth } from '../auth'
-import { Icon, useApp, Btn } from '../components/ui'
+import { Icon, useApp, Btn, Modal } from '../components/ui'
+
+const GATE_LABEL = { chat: 'Chatting', call: 'Telepon', vc: 'Video Call' } as const
 
 const clock = (t: number) => new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
 const hms = (s: number) => [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, '0')).join(':')
@@ -19,6 +21,7 @@ export default function Chat({ params }: { params: URLSearchParams }) {
   const [now, setNow] = useState(Date.now())
   const [call, setCall] = useState<null | 'call' | 'vc'>(null)
   const [callSec, setCallSec] = useState(0)
+  const [gate, setGate] = useState<null | 'chat' | 'call' | 'vc'>(null)
   const end = useRef<HTMLDivElement>(null)
   const order = list.find((o) => o.id === id)
 
@@ -85,10 +88,17 @@ export default function Chat({ params }: { params: URLSearchParams }) {
     </div>
   )
 
+  const tryCall = (kind: 'call' | 'vc') => {
+    if (over) return
+    if (o.pkg !== kind) return setGate(kind)
+    setCall(kind)
+  }
+
   const send = async (e: React.FormEvent) => {
     e.preventDefault()
     const text = val.trim()
     if (!text || over) return
+    if (o.pkg !== 'chat') return setGate('chat')
     const mine = { from: 'me' as const, text, at: Date.now() }
     setList((l) => l.map((x) => (x.id === o.id ? { ...x, msgs: [...x.msgs, mine] } : x)))
     setVal('')
@@ -100,6 +110,7 @@ export default function Chat({ params }: { params: URLSearchParams }) {
   }
 
   return (
+    <>
     <div className="mx-auto flex h-[calc(100dvh-92px)] min-h-[460px] w-[calc(100%-2rem)] max-w-[1000px] flex-col overflow-hidden rounded-xl border border-line bg-white sm:w-[calc(100%-2.5rem)] md:grid md:h-[calc(100dvh-110px)] md:min-h-[520px] md:grid-cols-[260px_1fr]">
       <aside className={`${list.length > 1 ? '' : 'hidden md:block'} shrink-0 border-b border-line md:max-h-none md:overflow-auto md:border-b-0 md:border-r`}>
         <p className="px-4 pb-2 pt-3 text-[12px] font-bold md:py-3">Chat saya</p>
@@ -116,7 +127,12 @@ export default function Chat({ params }: { params: URLSearchParams }) {
         <header className="flex items-center gap-2.5 border-b border-line px-3 py-3 sm:gap-3 sm:px-4">
           <img src={t.photo} alt="" className="size-9 shrink-0 rounded-full object-cover sm:size-10" />
           <div className="min-w-0 flex-1"><b className="block truncate text-[13px]">{t.name}</b><span className="flex items-center gap-1 truncate text-[10px] text-[#6b6b6b]"><i className={`size-1.5 shrink-0 rounded-full ${over ? 'bg-[#999]' : 'bg-[#00c954]'}`} /><span className="truncate">{over ? 'Sesi selesai' : `${pkg.label} · sisa ${hms(remain)}`}</span></span></div>
-          {o.pkg !== 'chat' && !over && <Btn variant="outline" className="h-9 shrink-0 px-3 text-[11px] sm:h-8 sm:px-4" onClick={() => setCall(o.pkg as 'call' | 'vc')}>{o.pkg === 'vc' ? 'Video Call' : 'Telepon'}</Btn>}
+          {!over && (
+            <div className="flex shrink-0 items-center gap-1">
+              <button onClick={() => tryCall('call')} className="h-8 rounded-full border border-[#ff7597] bg-white px-2.5 text-[10px] font-semibold text-brand transition hover:bg-brand-soft">Telepon</button>
+              <button onClick={() => tryCall('vc')} className="h-8 rounded-full border border-[#ff7597] bg-white px-2.5 text-[10px] font-semibold text-brand transition hover:bg-brand-soft">Video</button>
+            </div>
+          )}
         </header>
         <div className="flex-1 space-y-2.5 overflow-auto bg-[#f8f8f8] p-4">
           <p className="mx-auto w-fit rounded-full bg-white px-3 py-1 text-[10px] text-[#6b6b6b] shadow-sm">Sesi dimulai {clock(o.paidAt!)} · {o.dur} jam · kode {o.id}</p>
@@ -148,5 +164,25 @@ export default function Chat({ params }: { params: URLSearchParams }) {
         )}
       </section>
     </div>
+    {gate && (
+      <Modal onClose={() => setGate(null)}>
+        <div className="p-6 text-center">
+          <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-brand-soft text-brand">
+            <Icon n={gate === 'chat' ? 'chat' : 'user'} size={24} />
+          </div>
+          <h3 className="mt-4 text-[17px] font-bold">
+            {gate === 'chat' ? 'Chat hanya untuk paket Chatting' : gate === 'call' ? 'Telepon hanya untuk paket Telepon' : 'Video call hanya untuk paket Video Call'}
+          </h3>
+          <p className="mt-2 text-[12px] leading-relaxed text-[#6b6b6b]">
+            Kamu sedang memesan paket <b className="text-ink">{pkg.label}</b>. Untuk {gate === 'chat' ? 'mengirim chat' : gate === 'call' ? 'telepon' : 'video call'}, pesan paket {GATE_LABEL[gate]} dulu ya.
+          </p>
+          <div className="mt-5 space-y-2">
+            <Btn className="h-10 w-full" onClick={() => { setGate(null); go(`/order?talent=${t.id}&pkg=${gate}`) }}>Pesan paket {GATE_LABEL[gate]}</Btn>
+            <Btn variant="outline" className="h-10 w-full" onClick={() => setGate(null)}>Nanti saja</Btn>
+          </div>
+        </div>
+      </Modal>
+    )}
+    </>
   )
 }
