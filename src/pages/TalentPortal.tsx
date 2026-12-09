@@ -212,6 +212,7 @@ export default function TalentPortal() {
                           <span className="flex size-24 items-center justify-center rounded-full bg-brand text-[28px] font-bold ring-4 ring-white/20">{initials(order.userName)}</span>
                           <p className="mt-4 text-[18px] font-bold">{order.userName}</p>
                           <p className="mt-1 text-[12px] tabular-nums opacity-80">{callSec < 3 ? 'Menghubungkan...' : `${call === 'vc' ? 'Video call' : 'Telepon'} · ${hms(callSec - 3).slice(3)}`}</p>
+                          <span className="mt-2 rounded-full bg-white/10 px-2.5 py-0.5 text-[9px] font-semibold tracking-wide">SIMULASI · tanpa audio/video</span>
                           <button onClick={() => { setCall(null); toast('Panggilan berakhir') }} className="mt-10 flex h-12 items-center justify-center rounded-full bg-[#e5173f] px-8 text-[13px] font-semibold transition active:scale-95">Akhiri</button>
                         </div>
                       </div>
