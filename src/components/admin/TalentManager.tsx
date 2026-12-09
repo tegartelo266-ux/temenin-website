@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { PACKAGES, type PackageId, type Talent, talentPackages } from '../../data'
-import { talentStore, useTalents } from '../../talentStore'
+import { talentApi, useTalents } from '../../talentStore'
 import { Btn, Icon, Modal, useApp } from '../ui'
 
 type Draft = {
@@ -54,18 +54,6 @@ const fromTalent = (t: Talent): Draft => ({
   photo: t.photo,
 })
 
-async function resizePhoto(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, 600 / bitmap.width, 750 / bitmap.height)
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('canvas tidak tersedia')
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  return canvas.toDataURL('image/jpeg', 0.82)
-}
-
 function TalentForm({ initial, onClose }: { initial?: Talent; onClose: () => void }) {
   const { toast } = useApp()
   const [draft, setDraft] = useState<Draft>(() => (initial ? fromTalent(initial) : blank()))
@@ -75,17 +63,23 @@ function TalentForm({ initial, onClose }: { initial?: Talent; onClose: () => voi
   const togglePackage = (id: PackageId) =>
     setDraft((d) => ({ ...d, packages: d.packages.includes(id) ? d.packages.filter((x) => x !== id) : [...d.packages, id] }))
 
+  const [uploading, setUploading] = useState(false)
+
   const onPhoto = async (file?: File) => {
-    if (!file) return
+    if (!file || uploading) return
     if (file.size > 8_000_000) return toast('Ukuran foto maksimal 8 MB')
+    setUploading(true)
     try {
-      set('photo', await resizePhoto(file))
+      set('photo', await talentApi.uploadPhoto(file))
+      toast('Foto berhasil diupload')
     } catch {
-      toast('Gagal membaca foto')
+      toast('Gagal upload foto. Pastikan kamu login sebagai admin.')
+    } finally {
+      setUploading(false)
     }
   }
 
-  const save = (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault()
     const next: Record<string, string> = {}
     if (draft.name.trim().length < 2) next.name = 'Nama minimal 2 karakter'
@@ -118,12 +112,12 @@ function TalentForm({ initial, onClose }: { initial?: Talent; onClose: () => voi
       ...(initial ? { isNew: initial.isNew } : {}),
     }
     try {
-      if (initial) talentStore.update(initial.id, payload)
-      else talentStore.add(payload)
+      if (initial) await talentApi.update(initial.id, payload)
+      else await talentApi.create(payload)
       toast(initial ? `${payload.name} diperbarui` : `${payload.name} ditambahkan`)
       onClose()
-    } catch {
-      toast('Gagal menyimpan. Penyimpanan browser mungkin penuh.')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Gagal menyimpan talent')
     }
   }
 
@@ -174,17 +168,17 @@ function TalentForm({ initial, onClose }: { initial?: Talent; onClose: () => voi
             <div className="flex items-center gap-3 rounded-xl border border-line p-3">
               <img src={draft.photo} alt="" className="h-20 w-16 rounded-lg object-cover" />
               <div className="min-w-0 flex-1">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[11px] font-semibold transition hover:bg-[#f8f8f8]">
-                  <Icon n="plus" size={12} />Upload foto
+                <label className={`inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[11px] font-semibold transition ${uploading ? 'cursor-wait opacity-60' : 'cursor-pointer hover:bg-[#f8f8f8]'}`}>
+                  <Icon n="plus" size={12} />{uploading ? 'Mengunggah...' : 'Upload foto'}
                   <input type="file" accept="image/*" className="hidden" onChange={(e) => onPhoto(e.target.files?.[0])} />
                 </label>
                 <input
-                  value={draft.photo.startsWith('data:') ? '' : draft.photo}
+                  value={draft.photo}
                   onChange={(e) => set('photo', e.target.value)}
-                  placeholder={draft.photo.startsWith('data:') ? 'Foto hasil upload' : 'atau tempel URL foto'}
+                  placeholder="atau tempel URL foto"
                   className="mt-2 h-8 w-full rounded-lg border border-line px-2 text-[11px] outline-none focus:border-brand"
                 />
-                <p className="mt-1 text-[10px] text-[#999]">JPG/PNG, otomatis diperkecil agar muat di browser.</p>
+                <p className="mt-1 text-[10px] text-[#999]">JPG/PNG, otomatis diperkecil lalu diupload ke Supabase Storage.</p>
               </div>
             </div>
           </div>
@@ -206,7 +200,6 @@ export default function TalentManager() {
   const [status, setStatus] = useState<'all' | 'online' | 'offline'>('all')
   const [editing, setEditing] = useState<Talent | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Talent | null>(null)
-  const [resetting, setResetting] = useState(false)
 
   const counts = {
     all: talents.length,
@@ -231,7 +224,6 @@ export default function TalentManager() {
           <p className="text-[11px] text-[#6b6b6b]">{talents.length} talent · {talents.filter((t) => t.online).length} online</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => setResetting(true)} className="h-10 rounded-lg border border-line bg-white px-3 text-[11px] font-semibold text-[#6b6b6b] transition hover:bg-[#f8f8f8]">Reset data</button>
           <Btn className="h-10 px-4" onClick={() => setEditing('new')}><Icon n="plus" size={14} />Tambah talent</Btn>
         </div>
       </div>
@@ -263,7 +255,7 @@ export default function TalentManager() {
                       <span className="block truncate text-[10px] text-[#6b6b6b]">{t.city} · {t.age} thn · {t.gender}</span>
                     </div>
                     <button
-                      onClick={() => { talentStore.update(t.id, { online: !t.online }); toast(`${t.name} ${t.online ? 'di-offline-kan' : 'di-online-kan'}`) }}
+                      onClick={async () => { try { await talentApi.update(t.id, { online: !t.online }); toast(`${t.name} ${t.online ? 'di-offline-kan' : 'di-online-kan'}`) } catch { toast('Gagal mengubah status') } }}
                       className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-[9px] font-semibold transition ${t.online ? 'border-[#b7ebc9] bg-[#eafaf0] text-[#0a8a3f]' : 'border-line bg-[#f2f2f2] text-[#6b6b6b]'}`}
                     >
                       <span className={`size-1.5 rounded-full ${t.online ? 'bg-[#00c954]' : 'bg-[#8e8e93]'}`} />
@@ -298,28 +290,24 @@ export default function TalentManager() {
           <div className="p-6 text-center">
             <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-brand-soft text-brand"><Icon n="trash" size={24} /></div>
             <h3 className="mt-4 text-[17px] font-bold">Hapus {deleting.name}?</h3>
-            <p className="mt-1 text-[12px] leading-relaxed text-[#6b6b6b]">Talent akan hilang dari website. Pesanan lama yang memakai talent ini bisa gagal dibuka.</p>
+            <p className="mt-1 text-[12px] leading-relaxed text-[#6b6b6b]">Talent akan hilang dari website. Talent yang masih punya pesanan tidak bisa dihapus.</p>
             <div className="mt-5 flex gap-2">
               <Btn variant="outline" className="h-10 flex-1" onClick={() => setDeleting(null)}>Batal</Btn>
-              <Btn className="h-10 flex-1" onClick={() => { talentStore.remove(deleting.id); toast(`${deleting.name} dihapus`); setDeleting(null) }}>Hapus</Btn>
+              <Btn className="h-10 flex-1" onClick={async () => {
+                try {
+                  await talentApi.remove(deleting.id)
+                  toast(`${deleting.name} dihapus`)
+                  setDeleting(null)
+                } catch (err) {
+                  const msg = err instanceof Error ? err.message : ''
+                  toast(msg.includes('foreign key') ? 'Talent masih punya pesanan, tidak bisa dihapus.' : 'Gagal menghapus talent')
+                }
+              }}>Hapus</Btn>
             </div>
           </div>
         </Modal>
       )}
 
-      {resetting && (
-        <Modal onClose={() => setResetting(false)}>
-          <div className="p-6 text-center">
-            <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-brand-soft text-brand"><Icon n="grid" size={24} /></div>
-            <h3 className="mt-4 text-[17px] font-bold">Reset data talent?</h3>
-            <p className="mt-1 text-[12px] leading-relaxed text-[#6b6b6b]">Semua perubahan akan hilang dan 12 talent contoh dikembalikan.</p>
-            <div className="mt-5 flex gap-2">
-              <Btn variant="outline" className="h-10 flex-1" onClick={() => setResetting(false)}>Batal</Btn>
-              <Btn className="h-10 flex-1" onClick={() => { talentStore.reset(); toast('Data talent direset'); setResetting(false) }}>Reset</Btn>
-            </div>
-          </div>
-        </Modal>
-      )}
     </div>
   )
 }

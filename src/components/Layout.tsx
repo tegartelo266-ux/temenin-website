@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon, useApp, Btn } from './ui'
-import { session, useAuth } from '../store'
-import { supportStore, useSupportThreads } from '../supportStore'
+import { useAuth } from '../auth'
+import { supportStore, useMySupportThread } from '../supportStore'
 
 const NAV = [
   { label: 'Pilih Talent', to: '/' },
@@ -13,7 +13,7 @@ const NAV = [
 
 export function Header() {
   const { route, go, toast } = useApp()
-  const { user, setUser } = useAuth()
+  const { user, signOut } = useAuth()
   const [menu, setMenu] = useState(false)
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
@@ -48,7 +48,7 @@ export function Header() {
               {menu && <div className="absolute right-0 top-9 w-44 animate-pop overflow-hidden rounded-xl border border-line bg-white py-1 shadow-xl">
                 <p className="truncate px-3 py-2 text-[11px] text-[#6b6b6b]">{user.email}</p>
                 <button onClick={() => { setMenu(false); go('/chat') }} className="block w-full px-3 py-2 text-left text-[12px] hover:bg-brand-soft">Chat saya</button>
-                <button onClick={() => { setMenu(false); session.set(null); setUser(null); toast('Kamu sudah keluar'); go('/') }} className="block w-full px-3 py-2 text-left text-[12px] font-semibold text-brand hover:bg-brand-soft">Keluar</button>
+                <button onClick={async () => { setMenu(false); await signOut(); toast('Kamu sudah keluar'); go('/') }} className="block w-full px-3 py-2 text-left text-[12px] font-semibold text-brand hover:bg-brand-soft">Keluar</button>
               </div>}
             </div>
           ) : (
@@ -64,7 +64,7 @@ export function Header() {
             <button key={n.to} onClick={() => go(n.to)} className={`block w-full py-3 text-left text-sm ${route === n.to ? 'font-semibold text-brand' : ''}`}>{n.label}</button>
           ))}
           {user && <button onClick={() => go('/chat')} className={`block w-full py-3 text-left text-sm ${route === '/chat' ? 'font-semibold text-brand' : ''}`}>Chat</button>}
-          {user ? <Btn variant="outline" className="mt-2 h-10 w-full" onClick={() => { session.set(null); setUser(null); go('/') }}>Keluar ({user.name.split(' ')[0]})</Btn> : <div className="mt-2 grid grid-cols-2 gap-2"><Btn variant="outline" className="h-10" onClick={() => go('/masuk')}>Masuk</Btn><Btn className="h-10" onClick={() => go('/daftar')}>Daftar</Btn></div>}
+          {user ? <Btn variant="outline" className="mt-2 h-10 w-full" onClick={async () => { await signOut(); go('/') }}>Keluar ({user.name.split(' ')[0]})</Btn> : <div className="mt-2 grid grid-cols-2 gap-2"><Btn variant="outline" className="h-10" onClick={() => go('/masuk')}>Masuk</Btn><Btn className="h-10" onClick={() => go('/daftar')}>Daftar</Btn></div>}
         </div>
       )}
     </header>
@@ -119,21 +119,25 @@ export function ChatFab() {
   const { go, route } = useApp()
   const { user } = useAuth()
   const [open, setOpen] = useState(false)
-  const [cid] = useState(() => supportStore.clientId())
-  const threads = useSupportThreads()
-  const thread = threads.find((t) => t.id === cid)
+  const { thread, loading } = useMySupportThread()
   const msgs = thread?.msgs ?? []
   const unread = thread ? supportStore.unreadForUser(thread) : 0
   const [val, setVal] = useState('')
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs.length, open])
-  useEffect(() => { if (open && thread) supportStore.markUserRead(thread.id) }, [open, thread?.msgs.length])
+  useEffect(() => { if (open && thread) void supportStore.markUserRead(thread.id) }, [open, thread?.msgs.length])
   // Di halaman chat, widget admin menutupi tombol kirim di layar HP.
   if (route === '/chat') return null
-  const send = (text: string) => {
-    if (!text.trim()) return
-    supportStore.sendUser(text, { name: user?.name || 'Pengunjung', email: user?.email })
-    setVal('')
+  const send = async (text: string) => {
+    if (!user) return
+    const body = text.trim()
+    if (!body) return
+    try {
+      await supportStore.sendUser(user, body)
+      setVal('')
+    } catch {
+      /* diamkan; user bisa coba lagi */
+    }
   }
   const waiting = msgs.length > 0 && msgs[msgs.length - 1].from === 'user'
   return (
@@ -144,28 +148,41 @@ export function ChatFab() {
             <div><p className="text-[13px] font-bold">Admin Temenin</p><p className="text-[11px] opacity-80">Admin akan membalas di sini</p></div>
             <button onClick={() => setOpen(false)} aria-label="Tutup chat"><Icon n="close" size={18} /></button>
           </div>
-          <div className="flex-1 space-y-2 overflow-auto bg-[#f8f8f8] p-3">
-            {msgs.length === 0 && (
-              <div className="flex">
-                <p className="max-w-[80%] rounded-2xl bg-white px-3 py-2 text-[12px] leading-relaxed shadow-sm">Halo! Aku admin Temenin. Mau dibantu cari talent atau cara order?</p>
+
+          {!user ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-[#f8f8f8] p-5 text-center">
+              <div className="flex size-12 items-center justify-center rounded-full bg-brand-soft text-brand"><Icon n="chat" size={22} /></div>
+              <p className="text-[12px] font-semibold">Masuk untuk chat dengan admin</p>
+              <p className="text-[11px] leading-relaxed text-[#6b6b6b]">Keluhan dan pertanyaanmu akan langsung diterima admin.</p>
+              <button onClick={() => { setOpen(false); go(`/masuk?next=${encodeURIComponent(route)}`) }} className="h-9 rounded-full bg-brand px-5 text-[11px] font-semibold text-white">Masuk</button>
+            </div>
+          ) : (
+            <>
+              <div className="flex-1 space-y-2 overflow-auto bg-[#f8f8f8] p-3">
+                {loading && !msgs.length && <p className="text-center text-[10px] text-[#999]">Memuat...</p>}
+                {!loading && msgs.length === 0 && (
+                  <div className="flex">
+                    <p className="max-w-[80%] rounded-2xl bg-white px-3 py-2 text-[12px] leading-relaxed shadow-sm">Halo! Aku admin Temenin. Mau dibantu cari talent atau cara order?</p>
+                  </div>
+                )}
+                {msgs.map((m) => (
+                  <div key={m.id} className={`flex animate-slide-up ${m.from === 'user' ? 'justify-end' : ''}`}>
+                    <p className={`max-w-[80%] rounded-2xl px-3 py-2 text-[12px] leading-relaxed ${m.from === 'user' ? 'bg-brand text-white' : 'bg-white shadow-sm'}`}>{m.text}</p>
+                  </div>
+                ))}
+                {waiting && <p className="w-fit rounded-2xl bg-white px-3 py-2 text-[11px] text-[#999] shadow-sm">Pesanmu sudah diterima admin.</p>}
+                <div ref={end} />
               </div>
-            )}
-            {msgs.map((m) => (
-              <div key={m.id} className={`flex animate-slide-up ${m.from === 'user' ? 'justify-end' : ''}`}>
-                <p className={`max-w-[80%] rounded-2xl px-3 py-2 text-[12px] leading-relaxed ${m.from === 'user' ? 'bg-brand text-white' : 'bg-white shadow-sm'}`}>{m.text}</p>
+              <div className="flex flex-wrap gap-1.5 border-t border-line bg-white px-3 pt-2">
+                {['Cara order', 'Harga paket'].map((q) => <button key={q} onClick={() => void send(q)} className="rounded-full border border-brand-line bg-brand-soft px-2.5 py-1 text-[11px] font-medium text-brand transition hover:bg-brand-line">{q}</button>)}
+                <button onClick={() => { setOpen(false); go('/order') }} className="rounded-full border border-brand-line bg-brand-soft px-2.5 py-1 text-[11px] font-medium text-brand transition hover:bg-brand-line">Ke halaman order</button>
               </div>
-            ))}
-            {waiting && <p className="w-fit rounded-2xl bg-white px-3 py-2 text-[11px] text-[#999] shadow-sm">Pesanmu sudah diterima admin.</p>}
-            <div ref={end} />
-          </div>
-          <div className="flex flex-wrap gap-1.5 border-t border-line bg-white px-3 pt-2">
-            {['Cara order', 'Harga paket'].map((q) => <button key={q} onClick={() => send(q)} className="rounded-full border border-brand-line bg-brand-soft px-2.5 py-1 text-[11px] font-medium text-brand transition hover:bg-brand-line">{q}</button>)}
-            <button onClick={() => { setOpen(false); go('/order') }} className="rounded-full border border-brand-line bg-brand-soft px-2.5 py-1 text-[11px] font-medium text-brand transition hover:bg-brand-line">Ke halaman order</button>
-          </div>
-          <form className="flex gap-2 bg-white p-3" onSubmit={(e) => { e.preventDefault(); send(val) }}>
-            <input value={val} onChange={(e) => setVal(e.target.value)} placeholder="Tulis pesan..." className="h-9 min-w-0 flex-1 rounded-full border border-line px-3 text-[12px] outline-none focus:border-brand" />
-            <button aria-label="Kirim" className="flex size-9 items-center justify-center rounded-full bg-brand text-white transition active:scale-90"><Icon n="send" size={15} /></button>
-          </form>
+              <form className="flex gap-2 bg-white p-3" onSubmit={(e) => { e.preventDefault(); void send(val) }}>
+                <input value={val} onChange={(e) => setVal(e.target.value)} placeholder="Tulis pesan..." className="h-9 min-w-0 flex-1 rounded-full border border-line px-3 text-[12px] outline-none focus:border-brand" />
+                <button aria-label="Kirim" className="flex size-9 items-center justify-center rounded-full bg-brand text-white transition active:scale-90"><Icon n="send" size={15} /></button>
+              </form>
+            </>
+          )}
         </div>
       )}
       <button onClick={() => setOpen(!open)} aria-label="Chat admin" className="fixed bottom-5 right-4 z-40 flex size-[52px] items-center justify-center rounded-full bg-brand text-white shadow-[0_8px_24px_rgba(194,0,63,.4)] transition hover:scale-110 active:scale-95 sm:bottom-6 sm:right-8 relative">

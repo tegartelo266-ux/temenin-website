@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { ADMIN_FEE, DURATIONS, PACKAGES, rupiah, talentPackages, type PackageId } from '../data'
 import { useTalents } from '../talentStore'
 import { Icon, Modal, useApp, Btn } from '../components/ui'
-import { orders, useAuth } from '../store'
+import { createOrder } from '../orders'
+import { useAuth } from '../auth'
 
 const input = 'h-11 w-full rounded-md border border-line bg-white px-3 text-[13px] font-medium text-[#060606] outline-none transition placeholder:text-[#bcbcbc] focus:border-brand focus:ring-2 focus:ring-brand/10 sm:h-[35px] sm:text-[12px]'
 const lbl = 'mb-2 block text-[12px] font-semibold text-brand'
@@ -33,6 +34,7 @@ export default function Order({ params }: { params: URLSearchParams }) {
   const [name, setName] = useState(user?.name.split(' ')[0] ?? '')
   const [note, setNote] = useState('')
   const [agree, setAgree] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [modal, setModal] = useState<'terms' | 'guide' | null>(null)
 
@@ -50,9 +52,10 @@ export default function Order({ params }: { params: URLSearchParams }) {
     if (next && pkg && !next.packages.includes(pkg as PackageId)) setPkg('')
   }
 
-  const submit = () => {
+  const submit = async () => {
     if (!t) return toast('Talent tidak tersedia')
     if (!t.online) return toast('Talent sedang offline, pilih talent lain ya')
+    if (saving) return
     const e: Record<string, string> = {}
     if (!pkg) e.pkg = 'Pilih paket'
     if (!dur) e.dur = 'Pilih durasi'
@@ -61,9 +64,17 @@ export default function Order({ params }: { params: URLSearchParams }) {
     setErrors(e)
     if (Object.keys(e).length) return toast('Lengkapi data pesananmu dulu ya')
     if (!agree) return toast('Setujui ketentuan yang berlaku')
+    if (!user) return toast('Masuk dulu untuk melanjutkan order')
     const id = 'TMN-' + Math.random().toString(36).slice(2, 8).toUpperCase()
-    orders.save({ id, userId: user!.id, talentId: talent, pkg, dur: Number(dur), time: time.trim(), note, total, status: 'pending', createdAt: Date.now(), msgs: [] })
-    go(`/bayar?order=${id}`)
+    setSaving(true)
+    try {
+      await createOrder({ id, userId: user.id, talentId: talent, pkg, dur: Number(dur), time: time.trim(), note, total })
+      go(`/bayar?order=${id}`)
+    } catch {
+      toast('Gagal membuat pesanan. Coba lagi.')
+    } finally {
+      setSaving(false)
+    }
   }
   const err = (k: string) => errors[k] && <p className="mt-1 text-[10px] text-brand">{errors[k]}</p>
   const bad = (k: string) => (errors[k] ? 'border-brand' : '')
@@ -124,7 +135,7 @@ export default function Order({ params }: { params: URLSearchParams }) {
           {rows.map(([l, v]) => <div key={l} className="mb-1.5 flex justify-between text-[10px] text-[#bcbcbc]"><span>{l}</span><span>{rupiah(v)}</span></div>)}
           <div className="my-3 border-t border-line" />
           <div className="flex justify-between text-[11px] font-bold text-brand"><span className="text-ink">Total</span><span key={total} className="animate-fade">{rupiah(total)}</span></div>
-          <button onClick={submit} className="mt-4 h-11 w-full rounded-md bg-brand text-[12px] font-semibold text-white transition hover:bg-brand-dark active:scale-[.98] sm:h-9 sm:text-[11px]">Lanjut ke Pembayaran</button>
+          <button onClick={submit} disabled={saving} className="mt-4 h-11 w-full rounded-md bg-brand text-[12px] font-semibold text-white transition hover:bg-brand-dark active:scale-[.98] disabled:opacity-60 sm:h-9 sm:text-[11px]">{saving ? 'Menyimpan pesanan...' : 'Lanjut ke Pembayaran'}</button>
           <label className="mt-3 flex cursor-pointer items-center gap-2 text-[11px] sm:text-[10px]">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="size-4 shrink-0 accent-[#c2003f] sm:size-3.5" />
             <span>Saya menyetujui <button type="button" onClick={(e) => { e.preventDefault(); setModal('terms') }} className="text-brand underline">Ketentuan</button> yang berlaku</span>

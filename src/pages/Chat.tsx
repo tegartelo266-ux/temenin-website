@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { PACKAGES } from '../data'
 import { useTalents } from '../talentStore'
-import { orders, useAuth, type Order } from '../store'
+import { addOrderMessage, myOrders, type Order } from '../orders'
+import { useAuth } from '../auth'
 import { Icon, useApp, Btn } from '../components/ui'
 
 const REPLIES = ['Wah, serius? Ceritain lebih lengkap dong 😊', 'Aku ngerti banget perasaan kamu.', 'Hehe, lucu juga ya. Terus gimana?', 'Santai aja, aku di sini dengerin kok.', 'Menurut aku kamu udah hebat banget, lho.', 'Oh gitu... terus kamu maunya gimana?']
@@ -12,8 +13,9 @@ export default function Chat({ params }: { params: URLSearchParams }) {
   const { user } = useAuth()
   const { go, toast } = useApp()
   const talents = useTalents()
-  const [list, setList] = useState(() => orders.mine(user!.id).filter((o) => o.status === 'paid'))
-  const [id, setId] = useState(params.get('order') || list[0]?.id || '')
+  const [list, setList] = useState<Order[]>([])
+  const [loading, setLoading] = useState(true)
+  const [id, setId] = useState(params.get('order') || '')
   const [val, setVal] = useState('')
   const [typing, setTyping] = useState(false)
   const [now, setNow] = useState(Date.now())
@@ -26,7 +28,22 @@ export default function Chat({ params }: { params: URLSearchParams }) {
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [order?.msgs.length, typing, id])
   useEffect(() => { if (!call) return setCallSec(0); const t = setInterval(() => setCallSec((s) => s + 1), 1000); return () => clearInterval(t) }, [call])
 
-  const update = (o: Order) => { orders.save(o); setList((l) => l.map((x) => (x.id === o.id ? o : x))) }
+  useEffect(() => {
+    if (!user) return
+    let alive = true
+    myOrders(user.id)
+      .then((rows) => {
+        if (!alive) return
+        const paid = rows.filter((o) => o.status === 'paid')
+        setList(paid)
+        if (!params.get('order') && paid.length) setId(paid[0].id)
+      })
+      .catch(() => { if (alive) toast('Gagal memuat chat') })
+      .finally(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
+  }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (loading) return <div className="mx-auto max-w-md px-5 pt-16 text-center"><p className="text-[12px] text-[#6b6b6b]">Memuat chat...</p></div>
 
   if (!list.length) return (
     <div className="mx-auto max-w-md animate-pop px-5 pt-16 text-center">
@@ -51,15 +68,29 @@ export default function Chat({ params }: { params: URLSearchParams }) {
     </div>
   )
 
-  const send = (e: React.FormEvent) => {
+  const send = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!val.trim() || over) return
-    const next = { ...o, msgs: [...o.msgs, { from: 'me' as const, text: val.trim(), at: Date.now() }] }
-    update(next); setVal(''); setTyping(true)
-    setTimeout(() => {
+    const text = val.trim()
+    if (!text || over) return
+    const mine = { from: 'me' as const, text, at: Date.now() }
+    setList((l) => l.map((x) => (x.id === o.id ? { ...x, msgs: [...x.msgs, mine] } : x)))
+    setVal('')
+    setTyping(true)
+    try {
+      await addOrderMessage(o.id, 'me', text)
+      setTimeout(async () => {
+        const reply = REPLIES[Math.floor(Math.random() * REPLIES.length)]
+        try {
+          await addOrderMessage(o.id, 'talent', reply)
+          setList((l) => l.map((x) => (x.id === o.id ? { ...x, msgs: [...x.msgs, { from: 'talent' as const, text: reply, at: Date.now() }] } : x)))
+        } finally {
+          setTyping(false)
+        }
+      }, 1200 + Math.random() * 1200)
+    } catch {
       setTyping(false)
-      update({ ...next, msgs: [...next.msgs, { from: 'talent', text: REPLIES[Math.floor(Math.random() * REPLIES.length)], at: Date.now() }] })
-    }, 1200 + Math.random() * 1200)
+      toast('Gagal mengirim pesan')
+    }
   }
 
   return (

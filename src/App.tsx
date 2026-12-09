@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppCtx } from './components/ui'
-import { AuthCtx, session, type User } from './store'
+import { AuthProvider, useAuth } from './auth'
 import Auth from './pages/Auth'
 import Pay from './pages/Pay'
 import Chat from './pages/Chat'
@@ -21,10 +21,20 @@ const PROTECTED = ['/order', '/bayar', '/chat']
 const needsLogin = (to: string) => PROTECTED.some((p) => to === p || to.startsWith(p + '?'))
 
 export default function App() {
-  const [user, setUserState] = useState<User | null>(session.get)
+  return (
+    <AuthProvider>
+      <AppShell />
+    </AuthProvider>
+  )
+}
+
+function AppShell() {
+  const { user, loading } = useAuth()
   const userRef = useRef(user)
-  // Perbarui ref langsung agar go() setelah login tidak membaca user lama.
-  const setUser = useCallback((u: User | null) => { userRef.current = u; setUserState(u) }, [])
+  useEffect(() => {
+    userRef.current = user
+  }, [user])
+
   const [loc, setLoc] = useState(parse)
   const [leaving, setLeaving] = useState(false)
   const [talentId, setTalentId] = useState<string | null>(null)
@@ -32,7 +42,11 @@ export default function App() {
   const timer = useRef<number>(0)
 
   useEffect(() => {
-    const f = () => { setLoc(parse()); setLeaving(false); window.scrollTo({ top: 0 }) }
+    const f = () => {
+      setLoc(parse())
+      setLeaving(false)
+      window.scrollTo({ top: 0 })
+    }
     window.addEventListener('hashchange', f)
     return () => window.removeEventListener('hashchange', f)
   }, [])
@@ -45,12 +59,19 @@ export default function App() {
 
   const go = useCallback((to: string) => {
     setTalentId(null)
-    if (!userRef.current && needsLogin(to)) { to = `/masuk?next=${encodeURIComponent(to)}`; toast('Masuk dulu untuk melanjutkan order') }
+    if (!userRef.current && needsLogin(to)) {
+      to = `/masuk?next=${encodeURIComponent(to)}`
+      toast('Masuk dulu untuk melanjutkan order')
+    }
     if (to === window.location.hash.replace(/^#/, '')) return window.scrollTo({ top: 0, behavior: 'smooth' })
     setLeaving(true)
-    setTimeout(() => { window.location.hash = to }, 180)
+    setTimeout(() => {
+      window.location.hash = to
+    }, 180)
   }, [])
+
   const ctx = useMemo(() => ({ go, toast, openTalent: setTalentId, route: loc.path }), [go, toast, loc.path])
+
   const page = (() => {
     if (!user && needsLogin(loc.path)) return <Auth mode="login" params={new URLSearchParams({ next: loc.path + (loc.params.toString() ? '?' + loc.params : '') })} />
     switch (loc.path) {
@@ -66,13 +87,33 @@ export default function App() {
     }
   })()
 
-  const isAdmin = loc.path === '/admin'
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f5f5f5]">
+        <p className="text-[12px] text-[#6b6b6b]">Memuat...</p>
+      </div>
+    )
+  }
+
+  const isAdminRoute = loc.path === '/admin'
 
   return (
-    <AuthCtx.Provider value={{ user, setUser }}>
     <AppCtx.Provider value={ctx}>
-      {isAdmin ? (
-        <Admin />
+      {isAdminRoute ? (
+        !user ? (
+          <Auth mode="login" params={new URLSearchParams({ next: '/admin' })} />
+        ) : user.role !== 'admin' ? (
+          <div className="flex min-h-screen flex-col items-center justify-center bg-[#f5f5f5] px-6 text-center">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-brand">Admin</p>
+            <h1 className="mt-2 text-[22px] font-bold">Akses khusus admin</h1>
+            <p className="mt-2 max-w-[380px] text-[12px] leading-relaxed text-[#6b6b6b]">
+              Akun <b className="text-ink">{user.email}</b> belum memiliki role admin. Minta admin menambahkan role di database.
+            </p>
+            <button onClick={() => go('/')} className="mt-5 h-10 rounded-full bg-brand px-6 text-[12px] font-semibold text-white transition hover:bg-brand-dark">Kembali ke website</button>
+          </div>
+        ) : (
+          <Admin />
+        )
       ) : (
         <>
           <Header />
@@ -84,6 +125,5 @@ export default function App() {
       )}
       {msg && <div key={msg.k} className="fixed bottom-24 left-1/2 z-[60] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 animate-toast rounded-full bg-ink px-5 py-2.5 text-center text-[12px] font-medium text-white shadow-xl sm:bottom-6">{msg.t}</div>}
     </AppCtx.Provider>
-    </AuthCtx.Provider>
   )
 }

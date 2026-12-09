@@ -29,6 +29,7 @@ const paths: Record<string, ReactNode> = {
   grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
   users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><path d="M16.5 7.5a3 3 0 0 1 0 6M17 14c2.7 0 4.5 2 4.5 5" /></>,
   inbox: <><path d="M4 5h16v14H4z" /><path d="m4 13 4-3 4 4 4-4 4 3" /></>,
+  receipt: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" /><path d="M9 8h6M9 12h6M9 16h3" /></>,
   home: <><path d="m4 11 8-7 8 7" /><path d="M6 10v10h12V10" /></>,
 }
 

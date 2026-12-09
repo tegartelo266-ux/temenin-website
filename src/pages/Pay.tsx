@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { PACKAGES, ADMIN_FEE, rupiah } from '../data'
 import { useTalents } from '../talentStore'
-import { orders } from '../store'
+import { getOrder, markOrderPaid, type Order } from '../orders'
 import { Icon, useApp, Btn } from '../components/ui'
 
 // Pola QR dekoratif (deterministik) untuk prototipe, bukan kode QR sungguhan.
@@ -34,13 +34,22 @@ export default function Pay({ params }: { params: URLSearchParams }) {
   const { go, toast } = useApp()
   const talents = useTalents()
   const id = params.get('order') || ''
-  const [order, setOrder] = useState(() => orders.get(id))
+  const [order, setOrder] = useState<Order | null>(null)
+  const [loading, setLoading] = useState(true)
   const [now, setNow] = useState(Date.now())
   const [phase, setPhase] = useState<'wait' | 'check' | 'ok'>('wait')
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
-  useEffect(() => { if (order?.status === 'paid' && phase === 'wait') go(`/chat?order=${order.id}`) }, []) // eslint-disable-line
+  useEffect(() => {
+    let alive = true
+    getOrder(id)
+      .then((o) => { if (alive) { setOrder(o); setLoading(false) } })
+      .catch(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
+  }, [id])
+  useEffect(() => { if (order?.status === 'paid' && phase === 'wait') go(`/chat?order=${order.id}`) }, [order?.status, order?.id, phase, go])
 
+  if (loading) return <div className="mx-auto max-w-md px-5 pt-16 text-center"><p className="text-[12px] text-[#6b6b6b]">Memuat pesanan...</p></div>
   if (!order) return <div className="mx-auto max-w-md px-5 pt-16 text-center"><p className="font-bold">Pesanan tidak ditemukan</p><Btn className="mt-4 h-9 px-5" onClick={() => go('/')}>Ke beranda</Btn></div>
   const t = talents.find((x) => x.id === order.talentId)
   if (!t) return <div className="mx-auto max-w-md px-5 pt-16 text-center"><p className="font-bold">Talent tidak tersedia</p><p className="mt-1 text-[12px] text-[#6b6b6b]">Talent untuk pesanan ini sudah dihapus admin.</p><Btn className="mt-4 h-9 px-5" onClick={() => go('/')}>Cari talent lain</Btn></div>
@@ -48,13 +57,20 @@ export default function Pay({ params }: { params: URLSearchParams }) {
   const left = Math.max(0, LIMIT - Math.floor((now - order.createdAt) / 1000))
   const expired = left === 0 && phase === 'wait'
 
-  const pay = () => {
+  const pay = async () => {
+    if (phase !== 'wait') return
     setPhase('check')
-    setTimeout(() => {
-      const paid = { ...order, status: 'paid' as const, paidAt: Date.now(), msgs: [{ from: 'talent' as const, text: `Hai! Aku ${t.name}. Makasih udah order ya, mau cerita apa hari ini?`, at: Date.now() }] }
-      orders.save(paid); setOrder(paid); setPhase('ok')
+    try {
+      await new Promise((r) => setTimeout(r, 900))
+      const paid = await markOrderPaid(order.id, t.name)
+      if (!paid) throw new Error('order tidak ditemukan')
+      setOrder(paid)
+      setPhase('ok')
       setTimeout(() => go(`/chat?order=${order.id}`), 1600)
-    }, 1800)
+    } catch {
+      setPhase('wait')
+      toast('Gagal memproses pembayaran. Coba lagi.')
+    }
   }
 
   return (

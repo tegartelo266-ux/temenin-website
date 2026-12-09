@@ -3,13 +3,15 @@ import { supportStore, useSupportThreads } from '../supportStore'
 import { useTalents } from '../talentStore'
 import { Icon, useApp } from '../components/ui'
 import TalentManager from '../components/admin/TalentManager'
+import OrderManager from '../components/admin/OrderManager'
 import SupportInbox from '../components/admin/SupportInbox'
 
-type Tab = 'overview' | 'talents' | 'support'
+type Tab = 'overview' | 'talents' | 'orders' | 'support'
 
 const NAV = [
   { id: 'overview', label: 'Ringkasan', short: 'Ringkasan', icon: 'grid' },
   { id: 'talents', label: 'Talent', short: 'Talent', icon: 'users' },
+  { id: 'orders', label: 'Pesanan', short: 'Pesanan', icon: 'receipt' },
   { id: 'support', label: 'Chat keluhan', short: 'Chat', icon: 'inbox' },
 ] as const
 
@@ -51,7 +53,7 @@ export default function Admin() {
       </header>
 
       <div className="mx-auto max-w-[1200px] px-4 py-5 sm:px-6 lg:flex lg:gap-6">
-        <nav className="mb-4 grid grid-cols-3 gap-2 lg:mb-0 lg:flex lg:w-[200px] lg:shrink-0 lg:flex-col">
+        <nav className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:mb-0 lg:flex lg:w-[200px] lg:shrink-0 lg:flex-col">
           {NAV.map((item) => (
             <button
               key={item.id}
@@ -134,6 +136,7 @@ export default function Admin() {
           )}
 
           {tab === 'talents' && <TalentManager />}
+          {tab === 'orders' && <OrderManager />}
           {tab === 'support' && <SupportInbox initialActive={focus} />}
         </main>
       </div>

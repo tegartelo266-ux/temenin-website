@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { supportStore, useSupportThreads } from '../../supportStore'
-import { Icon } from '../ui'
+import { Icon, useApp } from '../ui'
 
 const clock = (t: number) => new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
 const initials = (name: string) => name.split(' ').map((s) => s[0]).join('').slice(0, 2).toUpperCase()
 
 export default function SupportInbox({ initialActive }: { initialActive?: string | null }) {
+  const { toast } = useApp()
   const threads = useSupportThreads()
   const sorted = [...threads].sort((a, b) => b.updatedAt - a.updatedAt)
   const [active, setActive] = useState<string | null>(initialActive ?? null)
@@ -22,11 +23,16 @@ export default function SupportInbox({ initialActive }: { initialActive?: string
     if (el) el.scrollTop = el.scrollHeight
   }, [thread?.msgs.length, active])
 
-  const send = (e: React.FormEvent) => {
+  const send = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!thread || !val.trim()) return
-    supportStore.sendAdmin(thread.id, val)
+    const body = val
     setVal('')
+    try {
+      await supportStore.sendAdmin(thread.id, body)
+    } catch {
+      toast('Gagal mengirim balasan')
+    }
   }
 
   return (
@@ -66,7 +72,7 @@ export default function SupportInbox({ initialActive }: { initialActive?: string
             <div className="px-5 py-12 text-center">
               <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-brand-soft text-brand"><Icon n="inbox" size={22} /></div>
               <p className="mt-3 text-[12px] font-semibold">Belum ada pesan</p>
-              <p className="mt-1 text-[10px] leading-relaxed text-[#6b6b6b]">Buka website di tab lain, klik tombol chat di kanan bawah, lalu kirim pesan.</p>
+              <p className="mt-1 text-[10px] leading-relaxed text-[#6b6b6b]">Buka website di tab lain, login sebagai user, lalu kirim pesan lewat widget chat.</p>
             </div>
           )}
         </aside>
