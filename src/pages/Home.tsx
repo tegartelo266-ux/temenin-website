@@ -37,30 +37,39 @@ function Card({ t }: { t: Talent }) {
 export default function Home() {
   const { toast } = useApp()
   const [q, setQ] = useState('')
+  const [status, setStatus] = useState('')
   const [gender, setGender] = useState('')
   const [city, setCity] = useState('')
   const [age, setAge] = useState('')
-  const [applied, setApplied] = useState({ q: '', gender: '', city: '', age: '' })
+  const [applied, setApplied] = useState({ q: '', status: '', gender: '', city: '', age: '' })
   const filterRef = useRef<HTMLDivElement>(null)
   const talents = useTalents()
   const cities = useMemo(() => [...new Set(talents.map((t) => t.city))].sort(), [talents])
 
-  const list = talents.filter((t) => {
-    const a = applied
-    if (a.q && !t.name.toLowerCase().includes(a.q.toLowerCase()) && !t.city.toLowerCase().includes(a.q.toLowerCase())) return false
-    if (a.gender && t.gender !== a.gender) return false
-    if (a.city && t.city !== a.city) return false
-    if (a.age) {
-      const [lo, hi] = a.age.split('-').map(Number)
-      if (t.age < lo || t.age > hi) return false
-    }
-    return true
-  }).sort((a, b) => Number(b.online) - Number(a.online))
-  const apply = () => { setApplied({ q, gender, city, age }); toast('Filter diterapkan') }
-  const reset = () => { setQ(''); setGender(''); setCity(''); setAge(''); setApplied({ q: '', gender: '', city: '', age: '' }) }
+  const list = talents
+    .filter((t) => {
+      const a = applied
+      if (a.q && !t.name.toLowerCase().includes(a.q.toLowerCase()) && !t.city.toLowerCase().includes(a.q.toLowerCase())) return false
+      if (a.status === 'online' && !t.online) return false
+      if (a.status === 'offline' && t.online) return false
+      if (a.gender && t.gender !== a.gender) return false
+      if (a.city && t.city !== a.city) return false
+      if (a.age) {
+        const [lo, hi] = a.age.split('-').map(Number)
+        if (t.age < lo || t.age > hi) return false
+      }
+      return true
+    })
+    // Online selalu di atas; di dalam tiap kelompok urut A–Z.
+    .sort((a, b) => {
+      if (a.online !== b.online) return Number(b.online) - Number(a.online)
+      return a.name.localeCompare(b.name, 'id', { sensitivity: 'base' })
+    })
+  const apply = () => { setApplied({ q, status, gender, city, age }); toast('Filter diterapkan') }
+  const reset = () => { setQ(''); setStatus(''); setGender(''); setCity(''); setAge(''); setApplied({ q: '', status: '', gender: '', city: '', age: '' }) }
   const nearest = () => {
     toast('Mencari talent terdekat dari lokasimu...')
-    setTimeout(() => { setCity('Bogor'); setApplied({ q: '', gender: '', city: 'Bogor', age: '' }); toast('Menampilkan talent di sekitar Bogor') }, 700)
+    setTimeout(() => { setCity('Bogor'); setApplied({ q: '', status: '', gender: '', city: 'Bogor', age: '' }); toast('Menampilkan talent di sekitar Bogor') }, 700)
     filterRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
@@ -73,9 +82,11 @@ export default function Home() {
       </section>
 
       <section ref={filterRef} className="mx-auto mt-8 rounded-xl border border-line bg-white p-4 shadow-[0_0_36px_rgba(211,209,216,.25)] sm:mt-10">
-        <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr_auto]">
+        <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr_1fr_auto]">
           <label className="block"><span className="mb-1.5 block text-[10px] font-bold uppercase text-[#263346]">Ngobrol sama siapa hari ini?</span>
             <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && apply()} placeholder="Ketik nama talent..." className={field} /></label>
+          <label className="block"><span className="mb-1.5 block text-[10px] font-bold uppercase text-[#263346]">Status</span>
+            <select value={status} onChange={(e) => setStatus(e.target.value)} className={field}><option value="">Semua Status</option><option value="online">Online</option><option value="offline">Offline</option></select></label>
           <label className="block"><span className="mb-1.5 block text-[10px] font-bold uppercase text-[#263346]">Gender</span>
             <select value={gender} onChange={(e) => setGender(e.target.value)} className={field}><option value="">Semua Gender</option><option>Perempuan</option><option>Laki-laki</option></select></label>
           <label className="block"><span className="mb-1.5 block text-[10px] font-bold uppercase text-[#263346]">Kota</span>

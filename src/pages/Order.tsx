@@ -86,7 +86,7 @@ export default function Order({ params }: { params: URLSearchParams }) {
           <Step n={1}>Paket Kamu</Step>
           <div className="grid gap-x-3 gap-y-5 sm:grid-cols-2">
             <div><label className={lbl}>Nama Talent</label>
-              <Select value={talent} onChange={changeTalent}>{talents.filter((x) => x.online).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
+              <Select value={talent} onChange={changeTalent}>{[...talents].filter((x) => x.online).sort((a, b) => a.name.localeCompare(b.name, 'id', { sensitivity: 'base' })).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></div>
             <div><label className={lbl}>Paket</label>
               <Select value={pkg} onChange={setPkg} className={bad('pkg')}><option value="">Tentukan paket kamu</option>{packages.map((x) => <option key={x.id} value={x.id}>{x.label} - {rupiah(x.perHour)}/jam</option>)}</Select>{err('pkg')}</div>
             <div><label className={lbl}>Durasi</label>

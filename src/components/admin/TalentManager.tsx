@@ -203,15 +203,25 @@ export default function TalentManager() {
   const { toast } = useApp()
   const talents = useTalents()
   const [q, setQ] = useState('')
+  const [status, setStatus] = useState<'all' | 'online' | 'offline'>('all')
   const [editing, setEditing] = useState<Talent | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Talent | null>(null)
   const [resetting, setResetting] = useState(false)
 
+  const counts = {
+    all: talents.length,
+    online: talents.filter((t) => t.online).length,
+    offline: talents.filter((t) => !t.online).length,
+  }
+
   const list = useMemo(() => {
     const s = q.trim().toLowerCase()
-    if (!s) return talents
-    return talents.filter((t) => t.name.toLowerCase().includes(s) || t.city.toLowerCase().includes(s))
-  }, [talents, q])
+    return talents.filter((t) => {
+      if (status === 'online' && !t.online) return false
+      if (status === 'offline' && t.online) return false
+      return !s || t.name.toLowerCase().includes(s) || t.city.toLowerCase().includes(s)
+    })
+  }, [talents, q, status])
 
   return (
     <div className="space-y-4">
@@ -226,9 +236,18 @@ export default function TalentManager() {
         </div>
       </div>
 
-      <div className="relative sm:max-w-[320px]">
-        <Icon n="search" size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#999]" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama atau kota..." className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-[12px] outline-none focus:border-brand" />
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative flex-1 sm:max-w-[320px]">
+          <Icon n="search" size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#999]" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama atau kota..." className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-[12px] outline-none focus:border-brand" />
+        </div>
+        <div className="inline-flex w-fit gap-1 rounded-lg border border-line bg-white p-1">
+          {([['all', 'Semua'], ['online', 'Online'], ['offline', 'Offline']] as const).map(([id, label]) => (
+            <button key={id} onClick={() => setStatus(id)} className={`h-8 rounded-md px-3 text-[10px] font-semibold transition ${status === id ? 'bg-brand text-white shadow-sm' : 'text-[#6b6b6b] hover:bg-[#f4f4f4]'}`}>
+              {label} <span className={status === id ? 'text-white/70' : 'text-[#a0a0a0]'}>{counts[id]}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {list.length ? (
