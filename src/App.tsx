@@ -9,6 +9,7 @@ import { TalentModal } from './components/TalentModal'
 import Home from './pages/Home'
 import Order from './pages/Order'
 import Admin from './pages/Admin'
+import TalentPortal from './pages/TalentPortal'
 import { Layanan, Promo, Blog } from './pages/Info'
 
 const parse = () => {
@@ -44,7 +45,14 @@ function AppShell() {
     try {
       const parsed = JSON.parse(raw) as { next?: string; at?: number }
       if (!parsed.next || !parsed.at || Date.now() - parsed.at > 10 * 60 * 1000) return
-      const target = user.role === 'admin' && (parsed.next === '/' || parsed.next === '') ? '/admin' : parsed.next
+      const home = parsed.next === '/' || parsed.next === ''
+      const target = home
+        ? user.role === 'admin'
+          ? '/admin'
+          : user.role === 'talent'
+            ? '/talent'
+            : '/'
+        : parsed.next
       if (window.location.hash.replace(/^#/, '') !== target) window.location.hash = target
     } catch {
       /* abaikan */
@@ -112,6 +120,7 @@ function AppShell() {
   }
 
   const isAdminRoute = loc.path === '/admin'
+  const isTalentRoute = loc.path === '/talent'
 
   return (
     <AppCtx.Provider value={ctx}>
@@ -129,6 +138,21 @@ function AppShell() {
           </div>
         ) : (
           <Admin />
+        )
+      ) : isTalentRoute ? (
+        !user ? (
+          <Auth mode="login" params={new URLSearchParams({ next: '/talent' })} />
+        ) : user.role !== 'talent' ? (
+          <div className="flex min-h-screen flex-col items-center justify-center bg-[#f5f5f5] px-6 text-center">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-brand">Talent</p>
+            <h1 className="mt-2 text-[22px] font-bold">Akses khusus talent</h1>
+            <p className="mt-2 max-w-[380px] text-[12px] leading-relaxed text-[#6b6b6b]">
+              Akun <b className="text-ink">{user.email}</b> bukan akun talent. Hubungi admin jika kamu talent Temenin.
+            </p>
+            <button onClick={() => go('/')} className="mt-5 h-10 rounded-full bg-brand px-6 text-[12px] font-semibold text-white transition hover:bg-brand-dark">Kembali ke website</button>
+          </div>
+        ) : (
+          <TalentPortal />
         )
       ) : (
         <>

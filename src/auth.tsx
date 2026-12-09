@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { supabase } from './lib/supabase'
 
-export type User = { id: string; name: string; email: string; role: 'user' | 'admin' }
+export type User = { id: string; name: string; email: string; role: 'user' | 'admin' | 'talent' }
 
 type AuthResult = { error: string | null; user: User | null }
 
@@ -39,7 +39,7 @@ async function loadProfile(): Promise<User | null> {
     id: authUser.id,
     email: (data?.email as string) || authUser.email || '',
     name: meta?.full_name || meta?.name || (data?.name as string) || authUser.email?.split('@')[0] || 'User',
-    role: (data?.role as 'user' | 'admin') || 'user',
+    role: (data?.role as 'user' | 'admin' | 'talent') || 'user',
   }
 }
 

@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { PACKAGES, type PackageId, type Talent, talentPackages } from '../../data'
 import { talentApi, useTalents } from '../../talentStore'
+import { createTalentAccount, listTalentAccounts } from '../../talentAccounts'
 import { Btn, Icon, Modal, useApp } from '../ui'
 
 type Draft = {
@@ -54,10 +55,12 @@ const fromTalent = (t: Talent): Draft => ({
   photo: t.photo,
 })
 
-function TalentForm({ initial, onClose }: { initial?: Talent; onClose: () => void }) {
+function TalentForm({ initial, existingEmail, onSaved, onClose }: { initial?: Talent; existingEmail?: string; onSaved?: () => void; onClose: () => void }) {
   const { toast } = useApp()
   const [draft, setDraft] = useState<Draft>(() => (initial ? fromTalent(initial) : blank()))
   const [errs, setErrs] = useState<Record<string, string>>({})
+  const [accountEmail, setAccountEmail] = useState('')
+  const [accountPassword, setAccountPassword] = useState('')
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }))
   const togglePackage = (id: PackageId) =>
@@ -91,6 +94,13 @@ function TalentForm({ initial, onClose }: { initial?: Talent; onClose: () => voi
     if (!height || height < 130 || height > 210) next.height = 'Tinggi 130–210 cm'
     if (!weight || weight < 30 || weight > 150) next.weight = 'Berat 30–150 kg'
     if (!draft.packages.length) next.packages = 'Pilih minimal 1 paket'
+
+    const needAccount = !existingEmail && (initial ? Boolean(accountEmail.trim() || accountPassword) : true)
+    if (needAccount) {
+      if (!/^\S+@\S+\.\S+$/.test(accountEmail.trim())) next.accountEmail = 'Email akun tidak valid'
+      if (accountPassword.length < 6) next.accountPassword = 'Password minimal 6 karakter'
+    }
+
     setErrs(next)
     if (Object.keys(next).length) return
 
@@ -111,12 +121,24 @@ function TalentForm({ initial, onClose }: { initial?: Talent; onClose: () => voi
       photo: draft.photo || '/assets/talent-d1fe4.jpg',
       ...(initial ? { isNew: initial.isNew } : {}),
     }
+
+    let talentId = initial?.id ?? ''
     try {
       if (initial) await talentApi.update(initial.id, payload)
-      else await talentApi.create(payload)
+      else talentId = await talentApi.create(payload)
+      if (needAccount) await createTalentAccount(talentId, accountEmail.trim(), accountPassword, payload.name)
+      onSaved?.()
       toast(initial ? `${payload.name} diperbarui` : `${payload.name} ditambahkan`)
       onClose()
     } catch (err) {
+      // Kalau talent baru gagal dibuatkan akun, batalkan talent-nya.
+      if (!initial && talentId) {
+        try {
+          await talentApi.remove(talentId)
+        } catch {
+          /* abaikan */
+        }
+      }
       toast(err instanceof Error ? err.message : 'Gagal menyimpan talent')
     }
   }
@@ -146,6 +168,25 @@ function TalentForm({ initial, onClose }: { initial?: Talent; onClose: () => voi
           <div className="sm:col-span-2"><label className={label}>Bio</label><textarea value={draft.bio} onChange={(e) => set('bio', e.target.value)} className={`${input} h-20 resize-none py-2`} placeholder="Deskripsi singkat" /></div>
           <div className="sm:col-span-2"><label className={label}>Yang dia suka</label><input value={draft.likes} onChange={(e) => set('likes', e.target.value)} className={input} placeholder="Pisahkan dengan koma, mis. 🎬 Drakor, ☕ Kopi" /></div>
           <div className="sm:col-span-2"><label className={label}>Kredit foto</label><input value={draft.credit} onChange={(e) => set('credit', e.target.value)} className={input} placeholder="temenin.com" /></div>
+
+          <div className="sm:col-span-2">
+            <label className={label}>Akun login talent</label>
+            {existingEmail ? (
+              <div className="flex h-10 items-center gap-2 rounded-lg border border-line bg-[#f8f8f8] px-3 text-[12px] text-[#4a4a4a]">
+                <Icon n="user" size={13} className="text-[#999]" />{existingEmail}
+              </div>
+            ) : (
+              <>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input value={accountEmail} onChange={(e) => setAccountEmail(e.target.value)} type="email" placeholder="email talent@gmail.com" className={input} />
+                  <input value={accountPassword} onChange={(e) => setAccountPassword(e.target.value)} type="password" placeholder="Password minimal 6 karakter" className={input} />
+                </div>
+                <p className="mt-1 text-[10px] text-[#999]">{initial ? 'Isi untuk membuat akun login talent.' : 'Wajib diisi agar talent bisa login ke portal.'}</p>
+              </>
+            )}
+            {errs.accountEmail && <p className="mt-1 text-[10px] text-brand">{errs.accountEmail}</p>}
+            {errs.accountPassword && <p className="mt-1 text-[10px] text-brand">{errs.accountPassword}</p>}
+          </div>
 
           <div className="sm:col-span-2">
             <label className={label}>Paket yang tersedia</label>
@@ -200,6 +241,15 @@ export default function TalentManager() {
   const [status, setStatus] = useState<'all' | 'online' | 'offline'>('all')
   const [editing, setEditing] = useState<Talent | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Talent | null>(null)
+  const [accounts, setAccounts] = useState<Record<string, string>>({})
+
+  const loadAccounts = async () => {
+    const list = await listTalentAccounts()
+    setAccounts(Object.fromEntries(list.map((a) => [a.talent_id, a.email])))
+  }
+  useEffect(() => {
+    void loadAccounts()
+  }, [])
 
   const counts = {
     all: talents.length,
@@ -253,6 +303,7 @@ export default function TalentManager() {
                     <div className="min-w-0">
                       <b className="block truncate text-[13px]">{t.name}</b>
                       <span className="block truncate text-[10px] text-[#6b6b6b]">{t.city} · {t.age} thn · {t.gender}</span>
+                      <span className="block truncate text-[9px] text-[#999]">{accounts[t.id] ? `Akun: ${accounts[t.id]}` : 'Belum ada akun talent'}</span>
                     </div>
                     <button
                       onClick={async () => { try { await talentApi.update(t.id, { online: !t.online }); toast(`${t.name} ${t.online ? 'di-offline-kan' : 'di-online-kan'}`) } catch { toast('Gagal mengubah status') } }}
@@ -283,7 +334,7 @@ export default function TalentManager() {
         </div>
       )}
 
-      {editing && <TalentForm initial={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {editing && <TalentForm initial={editing === 'new' ? undefined : editing} existingEmail={editing === 'new' ? undefined : accounts[editing.id]} onSaved={() => void loadAccounts()} onClose={() => setEditing(null)} />}
 
       {deleting && (
         <Modal onClose={() => setDeleting(null)}>
@@ -298,6 +349,7 @@ export default function TalentManager() {
                   await talentApi.remove(deleting.id)
                   toast(`${deleting.name} dihapus`)
                   setDeleting(null)
+                  void loadAccounts()
                 } catch (err) {
                   const msg = err instanceof Error ? err.message : ''
                   toast(msg.includes('foreign key') ? 'Talent masih punya pesanan, tidak bisa dihapus.' : 'Gagal menghapus talent')

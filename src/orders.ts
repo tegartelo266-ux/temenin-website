@@ -132,6 +132,32 @@ export async function listAllOrders(): Promise<AdminOrder[]> {
   }))
 }
 
+export async function listOrderMessages(orderId: string): Promise<ChatMsg[]> {
+  const { data, error } = await supabase.from('order_messages').select('*').eq('order_id', orderId).order('created_at')
+  if (error) throw new Error(error.message)
+  return ((data as MsgRow[] | null) ?? []).map(msgFromRow)
+}
+
+export async function listTalentOrders(talentId: string): Promise<AdminOrder[]> {
+  const { data, error } = await supabase.from('orders').select('*').eq('talent_id', talentId).order('created_at', { ascending: false })
+  if (error) throw new Error(error.message)
+  const rows = (data as OrderRow[] | null) ?? []
+  if (!rows.length) return []
+  const ids = rows.map((r) => r.id)
+  const userIds = [...new Set(rows.map((r) => r.user_id))]
+  const [{ data: msgs }, { data: profiles }] = await Promise.all([
+    supabase.from('order_messages').select('*').in('order_id', ids).order('created_at'),
+    supabase.from('profiles').select('id,name,email').in('id', userIds),
+  ])
+  const all = (msgs as MsgRow[] | null) ?? []
+  const people = new Map((profiles ?? []).map((p) => [p.id as string, p as { id: string; name: string | null; email: string | null }]))
+  return rows.map((r) => ({
+    ...fromRow(r, all.filter((m) => m.order_id === r.id).map(msgFromRow)),
+    userName: people.get(r.user_id)?.name || 'User',
+    userEmail: people.get(r.user_id)?.email || '',
+  }))
+}
+
 export async function setOrderStatus(id: string, status: OrderStatus) {
   const { error } = await supabase.from('orders').update({ status }).eq('id', id)
   if (error) throw new Error(error.message)

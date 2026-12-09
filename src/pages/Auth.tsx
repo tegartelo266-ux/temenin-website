@@ -41,8 +41,9 @@ export default function Auth({ mode, params }: { mode: 'login' | 'register'; par
     if (res.error) return setError(res.error)
     toast(reg ? `Akun dibuat. Selamat datang, ${name.trim()}!` : 'Berhasil masuk.')
     localStorage.removeItem('tmn_oauth_next')
-    // Admin langsung masuk dashboard; user biasa ke halaman tujuan.
-    const target = res.user?.role === 'admin' && (next === '/' || next === '') ? '/admin' : next
+    // Admin → dashboard, talent → portal talent, user → halaman tujuan.
+    const home = next === '/' || next === ''
+    const target = home && res.user?.role === 'admin' ? '/admin' : home && res.user?.role === 'talent' ? '/talent' : next
     window.location.hash = target
   }
 

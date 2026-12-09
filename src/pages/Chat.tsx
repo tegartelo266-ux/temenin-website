@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { PACKAGES } from '../data'
 import { useTalents } from '../talentStore'
-import { addOrderMessage, myOrders, type Order } from '../orders'
+import { addOrderMessage, listOrderMessages, myOrders, type Order } from '../orders'
 import { useAuth } from '../auth'
 import { Icon, useApp, Btn } from '../components/ui'
 
-const REPLIES = ['Wah, serius? Ceritain lebih lengkap dong 😊', 'Aku ngerti banget perasaan kamu.', 'Hehe, lucu juga ya. Terus gimana?', 'Santai aja, aku di sini dengerin kok.', 'Menurut aku kamu udah hebat banget, lho.', 'Oh gitu... terus kamu maunya gimana?']
 const clock = (t: number) => new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
 const hms = (s: number) => [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, '0')).join(':')
 
@@ -17,7 +16,6 @@ export default function Chat({ params }: { params: URLSearchParams }) {
   const [loading, setLoading] = useState(true)
   const [id, setId] = useState(params.get('order') || '')
   const [val, setVal] = useState('')
-  const [typing, setTyping] = useState(false)
   const [now, setNow] = useState(Date.now())
   const [call, setCall] = useState<null | 'call' | 'vc'>(null)
   const [callSec, setCallSec] = useState(0)
@@ -25,7 +23,7 @@ export default function Chat({ params }: { params: URLSearchParams }) {
   const order = list.find((o) => o.id === id)
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
-  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [order?.msgs.length, typing, id])
+  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [order?.msgs.length, id])
   useEffect(() => { if (!call) return setCallSec(0); const t = setInterval(() => setCallSec((s) => s + 1), 1000); return () => clearInterval(t) }, [call])
 
   useEffect(() => {
@@ -42,6 +40,25 @@ export default function Chat({ params }: { params: URLSearchParams }) {
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!order?.id) return
+    const orderId = order.id
+    let alive = true
+    const tick = async () => {
+      try {
+        const msgs = await listOrderMessages(orderId)
+        if (alive) setList((l) => l.map((x) => (x.id === orderId ? { ...x, msgs } : x)))
+      } catch {
+        /* abaikan */
+      }
+    }
+    const id = setInterval(tick, 2500)
+    return () => {
+      alive = false
+      clearInterval(id)
+    }
+  }, [order?.id])
 
   if (loading) return <div className="mx-auto max-w-md px-5 pt-16 text-center"><p className="text-[12px] text-[#6b6b6b]">Memuat chat...</p></div>
 
@@ -75,20 +92,9 @@ export default function Chat({ params }: { params: URLSearchParams }) {
     const mine = { from: 'me' as const, text, at: Date.now() }
     setList((l) => l.map((x) => (x.id === o.id ? { ...x, msgs: [...x.msgs, mine] } : x)))
     setVal('')
-    setTyping(true)
     try {
       await addOrderMessage(o.id, 'me', text)
-      setTimeout(async () => {
-        const reply = REPLIES[Math.floor(Math.random() * REPLIES.length)]
-        try {
-          await addOrderMessage(o.id, 'talent', reply)
-          setList((l) => l.map((x) => (x.id === o.id ? { ...x, msgs: [...x.msgs, { from: 'talent' as const, text: reply, at: Date.now() }] } : x)))
-        } finally {
-          setTyping(false)
-        }
-      }, 1200 + Math.random() * 1200)
     } catch {
-      setTyping(false)
       toast('Gagal mengirim pesan')
     }
   }
@@ -118,7 +124,7 @@ export default function Chat({ params }: { params: URLSearchParams }) {
             <div key={i} className={`flex animate-slide-up ${m.from === 'me' ? 'justify-end' : ''}`}>
               <div className={`max-w-[75%] rounded-2xl px-3.5 py-2 text-[13px] leading-relaxed shadow-sm ${m.from === 'me' ? 'rounded-br-sm bg-brand text-white' : 'rounded-bl-sm bg-white'}`}>{m.text}<span className={`mt-0.5 block text-right text-[9px] ${m.from === 'me' ? 'text-white/70' : 'text-[#999]'}`}>{clock(m.at)}</span></div>
             </div>))}
-          {typing && <p className="w-fit animate-fade rounded-2xl bg-white px-3.5 py-2 text-[12px] text-[#999] shadow-sm">{t.name} sedang mengetik...</p>}
+          {o.msgs.length > 0 && o.msgs[o.msgs.length - 1].from === 'me' && <p className="w-fit animate-fade rounded-2xl bg-white px-3.5 py-2 text-[12px] text-[#999] shadow-sm">Menunggu balasan {t.name}...</p>}
           <div ref={end} />
         </div>
         {over ? (

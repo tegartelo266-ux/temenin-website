@@ -100,7 +100,7 @@ export function Footer() {
         </div>
         {col('Home', [['Beranda', '/'], ['Pilih talent', '/'], ['Order', '/order'], ['Layanan', '/layanan'], ['Blog', '/blog']])}
         {col('Customer Service', [['Mobile App', 'x'], ['Desktop App', 'x'], ['How To Use', '/layanan']])}
-        {col('All Pages', [['Home', '/'], ['Admin', '/admin'], ['Blogs', '/blog'], ['Blog Open', '/blog'], ['Contact', 'x'], ['Privacy Policy', 'x'], ['404', 'x']])}
+        {col('All Pages', [['Home', '/'], ['Admin', '/admin'], ['Talent', '/talent'], ['Blogs', '/blog'], ['Blog Open', '/blog'], ['Contact', 'x'], ['Privacy Policy', 'x'], ['404', 'x']])}
         <div className="col-span-2 md:col-span-1">
           <h4 className="mb-3 text-[13px] font-bold text-ink">Stay Connected</h4>
           <p className="mb-3 text-[12px] text-[#6b6b6b]">Subscribe untuk info talent baru</p>
